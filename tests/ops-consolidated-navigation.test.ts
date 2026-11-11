@@ -58,8 +58,6 @@ test("removed analysis views retain scope and open the corresponding analysis", 
     ],
     ["/failures", "failure_view=apps", "/performance", "cohort_view", "errors"],
     ["/markets", "market_view=demand", "/markets", "market_view", "tokens"],
-    ["/markets", "market_view=coverage", "/", "period", "30"],
-    ["/security", "security_view=orders", "/", "period", "30"],
   ];
   for (const [path, search, destination, key, value] of cases) {
     const url = urlFor(
@@ -104,25 +102,20 @@ test("retired failure bookmarks open All orders with the Failed status filter", 
   assert.equal(consolidatedViewHref(url.pathname, url.search), undefined);
 });
 
-test("retired Monitoring pages return to Overview without retaining their private view state", () => {
+test("retired views return to Overview without retaining query filters", () => {
   for (const path of [
     "/security",
     "/adapters",
     "/data-quality",
     "/run-telegram-alerts",
+    "/markets",
   ]) {
     const url = urlFor(
       path,
-      "period=30&chain_id=137&chain_id=1&partner_id=quick&security_view=health&adapter_view=address&data_view=fields&order_search=hidden",
+      "period=30&chain_id=137&chain_id=1&partner_id=quick&security_view=health&adapter_view=address&data_view=fields&order_search=hidden&market_view=coverage",
     );
     assert.equal(url.pathname, "/");
-    assert.equal(url.searchParams.get("period"), "30");
-    assert.deepEqual(url.searchParams.getAll("chain_id"), ["137", "1"]);
-    assert.deepEqual(url.searchParams.getAll("partner_id"), ["quickswap"]);
-    assert.deepEqual(
-      [...url.searchParams.keys()],
-      ["period", "chain_id", "chain_id", "partner_id"],
-    );
+    assert.equal(url.search, "");
     assert.equal(consolidatedViewHref(url.pathname, url.search), undefined);
   }
   assert.equal(

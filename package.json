@@ -15,14 +15,9 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "deploy:explorer": "bash scripts/deploy-vercel.sh --app explorer",
     "deploy:ops": "bash scripts/deploy-vercel.sh --app ops",
-    "screenshot": "node scripts/screenshot.mjs",
-    "screenshot:install": "playwright install chromium",
-    "screenshot:pr": "./scripts/pr-screenshots.sh",
-    "screenshot:upload": "./scripts/screenshot-upload.sh",
     "start": "pnpm --filter @orbs/explorer start",
     "start:explorer": "pnpm --filter @orbs/explorer start",
-    "start:ops": "pnpm --filter @orbs/ops start",
-    "cron": "./scripts/run-cron.sh"
+    "start:ops": "pnpm --filter @orbs/ops start"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

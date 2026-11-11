@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { OrderPreviewButton } from "@orbs/ui/spot/order-preview";
+import { OperationsOrderPreview } from "./order-preview";
 import { TableRow, TableHead, TableCell } from "@orbs/ui/controls/table";
 
 import { Button } from "@orbs/ui/controls/button";
@@ -27,15 +30,16 @@ import {
 } from "./order-row-parts";
 
 const COLUMN_WIDTHS = [
-  "17%",
+  "16%",
   "13%",
   "12%",
-  "8%",
-  "13%",
+  "7%",
+  "12%",
   "10%",
-  "12%",
+  "11%",
   "9%",
   "6%",
+  "48px",
 ];
 
 export function OrdersTable({
@@ -53,6 +57,7 @@ export function OrdersTable({
 }) {
   const { updatedAt } = useOperationsData();
   const scope = useOrderNavigationScope();
+  const [preview, setPreview] = useState<ListOrder | null>(null);
   function sortHeader(
     label: string,
     descending: InvestigationSort,
@@ -95,8 +100,8 @@ export function OrdersTable({
         items={orders}
         itemKey={orderIdentity}
         rowHref={(order) => orderDetailHref(order.hash, order.source, scope)}
-        minWidth={1180}
-        columnCount={9}
+        minWidth={1228}
+        columnCount={10}
         columnWidths={COLUMN_WIDTHS}
         contextKey={`${scope.partnerId ?? "global"}:${scope.query}:${sort}`}
         header={
@@ -114,6 +119,9 @@ export function OrdersTable({
             {sortHeader("Execution errors", "errors-desc", "errors-asc")}
             <TableHead scope="col">Deadline</TableHead>
             {sortHeader("Placed", "newest", "oldest")}
+            <TableHead scope="col">
+              <span className="sr-only">Preview</span>
+            </TableHead>
           </TableRow>
         }
         rowContent={(order) => {
@@ -163,9 +171,23 @@ export function OrdersTable({
               <TableCell className="text-left">
                 <OrderRowTime order={order} now={updatedAt} />
               </TableCell>
+              <TableCell className="!px-1 text-right">
+                <OrderPreviewButton
+                  order={order}
+                  onPreview={setPreview}
+                  className="opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                />
+              </TableCell>
             </>
           );
         }}
+      />
+      <OperationsOrderPreview
+        order={preview}
+        detailsHref={
+          preview ? orderDetailHref(preview.hash, preview.source, scope) : ""
+        }
+        onClose={() => setPreview(null)}
       />
     </div>
   );

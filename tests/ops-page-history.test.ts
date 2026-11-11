@@ -5,6 +5,27 @@ import {
   previousPageIndex,
 } from "../apps/ops/src/lib/page-history";
 
+test("partner Back skips its inner tabs and returns to the unchanged global filter state", () => {
+  const original = "/?period=30&chain_id=137&app_search=quick";
+  const positions = {
+    0: { href: original, top: 600 },
+    1: { href: "/partners/quickswap?period=30&chain_id=137", top: 0 },
+    2: {
+      href: "/partners/quickswap?period=30&chain_id=137&view=orders",
+      top: 0,
+    },
+  };
+  const previous = previousPageIndex(positions, 2, positions[2].href);
+  assert.equal(previous, 0);
+  assert.equal(positions[previous!].href, original);
+  assert.equal(
+    new URL(positions[previous!].href, "https://ops.example").searchParams.has(
+      "partner_id",
+    ),
+    false,
+  );
+});
+
 test("Back skips order tab and source entries while retaining the original list entry", () => {
   const positions = {
     0: {

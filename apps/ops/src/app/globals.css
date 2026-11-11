@@ -9,7 +9,7 @@
   }
 }
 
-/* Matched to Orbs.com in both themes: neutral surfaces/actions, indigo links,
+/* Matched to Orbs.com in both themes: neutral surfaces, indigo actions/links,
    cyan success, pink attention, and coral failures. Darker brand shades keep
    small text readable in light mode. Keep these overrides local to Operations. */
 :root {
@@ -79,8 +79,8 @@
   --control-background: rgb(255 255 255 / 6%);
   --control-hover: rgb(255 255 255 / 10%);
   --action-gradient: none;
-  --action-background: var(--orbs-light);
-  --action-foreground: var(--orbs-dark);
+  --action-background: #3c466f;
+  --action-foreground: #edf0ff;
   --panel-shadow: 0 8px 28px rgb(0 0 0 / 16%);
   --ring: var(--orbs-periwinkle);
   --chart-1: var(--orbs-periwinkle);

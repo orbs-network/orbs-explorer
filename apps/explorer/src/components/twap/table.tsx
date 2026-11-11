@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import {
+  OrderPreviewButton,
+  OrderPreviewDialog,
+} from "@orbs/ui/spot/order-preview";
+import { useTwapSinkApiUrl } from "@orbs/domain/hooks/use-twap-sink-url";
 import moment from "moment";
 import BN from "bignumber.js";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -157,6 +162,8 @@ export function TwapOrdersTable() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isDev = searchParams.get("dev") === "true";
+  const [preview, setPreview] = useState<ListOrder | null>(null);
+  const sinkApiUrl = useTwapSinkApiUrl();
   const {
     orders,
     warnings,
@@ -178,29 +185,47 @@ export function TwapOrdersTable() {
     [router, searchParams],
   );
 
+  const previewParams = new URLSearchParams(searchParams.toString());
+  if (preview?.source) previewParams.set("order_source", preview.source);
   return (
-    <VirtualTable<ListOrder>
-      isLoading={isLoading}
-      isFetchingNextPage={isFetchingNextPage}
-      fetchNextPage={() => {
-        if (hasNextPage && !isFetching) void fetchNextPage();
-      }}
-      hasNextPage={hasNextPage}
-      isError={isError}
-      onRetry={() => refetch()}
-      warnings={warnings}
-      tableItems={orders}
-      headerLabels={headerLabels}
-      desktopRows={desktopRows}
-      onSelect={navigateToOrder}
-      onMobileRowClick={navigateToOrder}
-      title="Advanced orders"
-      headerAction={
-        <div className="flex items-center gap-2">
-          {isDev && <TwapSinkEnvSelect />}
-          <OrdersFilter />
-        </div>
-      }
-    />
+    <>
+      <VirtualTable<ListOrder>
+        isLoading={isLoading}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={() => {
+          if (hasNextPage && !isFetching) void fetchNextPage();
+        }}
+        hasNextPage={hasNextPage}
+        isError={isError}
+        onRetry={() => refetch()}
+        warnings={warnings}
+        tableItems={orders}
+        headerLabels={headerLabels}
+        desktopRows={desktopRows}
+        onSelect={navigateToOrder}
+        onMobileRowClick={navigateToOrder}
+        title="Advanced orders"
+        rowAction={{
+          label: "Preview",
+          render: (order) => (
+            <OrderPreviewButton order={order} onPreview={setPreview} />
+          ),
+        }}
+        headerAction={
+          <div className="flex items-center gap-2">
+            {isDev && <TwapSinkEnvSelect />}
+            <OrdersFilter />
+          </div>
+        }
+      />
+      <OrderPreviewDialog
+        order={preview}
+        sinkApiUrl={sinkApiUrl}
+        detailsHref={
+          preview ? `${ROUTES.TWAP.ORDER(preview.hash)}?${previewParams}` : ""
+        }
+        onClose={() => setPreview(null)}
+      />
+    </>
   );
 }

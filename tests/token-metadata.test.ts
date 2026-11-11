@@ -73,7 +73,7 @@ test("preloads unique tokens in parallel and waits for every network, including 
   await preloadTokenMetadata(cache, references);
   assert.equal(
     requests.length,
-    2,
+    3,
     "reuse both success and recently settled failure caches",
   );
 });
@@ -93,7 +93,7 @@ test("native symbols resolve locally even if another token on the network fails"
     { address: a },
     { chainId: 1 },
   ]);
-  assert.equal(requests, 1);
+  assert.equal(requests, 2, "retry the failed contract lookup once");
   assert.equal(read(cache, zeroAddress, 1)?.symbol, "ETH");
   assert.equal(read(cache, zeroAddress, 1)?.decimals, 18);
   assert.equal(read(cache, a, 1), null);
@@ -125,7 +125,7 @@ test("large networks use bounded batches and retain healthy batches when one fai
     cache,
     addresses.map((address) => ({ address, chainId: 1 })),
   );
-  assert.deepEqual(sizes, [100, 3]);
+  assert.deepEqual(sizes, [100, 3, 3]);
   assert.equal(read(cache, addresses[99], 1)?.symbol, "USDC");
   assert.equal(read(cache, addresses[100], 1), null);
 });
@@ -151,6 +151,48 @@ test("unavailable tokens retry after a short cache period while known symbols st
     { address: b, chainId: 1 },
   ]);
   assert.deepEqual(requests, [[b]]);
+  assert.equal(read(cache, b, 1)?.symbol, "USDC");
+});
+
+test("a transient metadata failure recovers before publishing an unavailable token", async (t) => {
+  const cache = client();
+  let requests = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    requests++;
+    if (requests === 1) return new Response("RPC unavailable", { status: 502 });
+    assert.equal(read(cache, a, 1), undefined);
+    return Response.json([token(a, "WETH")]);
+  });
+  await preloadTokenMetadata(cache, [{ address: a, chainId: 1 }]);
+  assert.equal(requests, 2);
+  assert.equal(read(cache, a, 1)?.symbol, "WETH");
+});
+
+test("explicitly invalidated unavailable metadata retries immediately without refetching known symbols", async (t) => {
+  const cache = client();
+  cache.setQueryData(tokenQueryKey(a, 1), null);
+  cache.setQueryData(tokenQueryKey(b, 1), token(b));
+  await cache.invalidateQueries({
+    queryKey: tokenQueryKey(a, 1),
+    exact: true,
+    refetchType: "none",
+  });
+  const requests: string[][] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      const { addresses } = JSON.parse(init.body as string);
+      requests.push(addresses);
+      return Response.json([token(a, "WETH")]);
+    },
+  );
+  await preloadTokenMetadata(cache, [
+    { address: a, chainId: 1 },
+    { address: b, chainId: 1 },
+  ]);
+  assert.deepEqual(requests, [[a]]);
+  assert.equal(read(cache, a, 1)?.symbol, "WETH");
   assert.equal(read(cache, b, 1)?.symbol, "USDC");
 });
 

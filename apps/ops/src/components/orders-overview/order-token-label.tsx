@@ -2,6 +2,7 @@
 import { useToken } from "@orbs/domain/hooks/use-token";
 import { hasTokenSymbol } from "@orbs/domain/token-metadata";
 import type { Token } from "@orbs/domain/types";
+import { shortenAddress } from "@orbs/domain/utils/utils";
 import { InlineSkeleton } from "../loading-skeletons";
 
 /** Noninteractive so token names can safely appear inside an order link. */
@@ -21,13 +22,22 @@ export function OrderTokenLabel({
       : undefined;
   const { data, isLoading } = useToken(address, chainId, Boolean(embedded));
   return (
-    <span className="min-w-0 truncate" title={address}>
+    <span
+      className="min-w-0 truncate"
+      title={
+        !embedded && !hasTokenSymbol(data) && !isLoading
+          ? `${address || "Address unavailable"} · Token symbol unavailable`
+          : address
+      }
+    >
       {embedded?.symbol ||
-        data?.symbol ||
+        (hasTokenSymbol(data) ? data?.symbol : undefined) ||
         (isLoading ? (
           <InlineSkeleton label="Loading token name" className="w-16" />
+        ) : address ? (
+          shortenAddress(address)
         ) : (
-          "Unknown token"
+          "Token not provided"
         ))}
     </span>
   );

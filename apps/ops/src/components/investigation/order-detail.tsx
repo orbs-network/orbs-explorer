@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ClipboardCopy, RefreshCw } from "lucide-react";
-import { getSpotOrder } from "@orbs/domain/twap/api";
+import { spotOrderQueryOptions } from "@orbs/domain/twap/order-query";
 import { REACT_QUERY_KEYS } from "@orbs/domain/consts";
 import type { ListOrder } from "@orbs/domain/twap/types";
 import { useSpotPartner } from "@orbs/domain/twap/hooks/use-spot-partner";
 import { useSpotConfig } from "@orbs/domain/twap/hooks/use-spot-config";
 import { useToken } from "@orbs/domain/hooks/use-token";
+import { hasTokenSymbol, tokenQueryKey } from "@orbs/domain/token-metadata";
+import { getTwapTokenReferences } from "@orbs/domain/twap/token-metadata";
+import type { Token } from "@orbs/domain/types";
 import { useCopy } from "@orbs/domain/hooks/use-copy";
 import { getTwapOrderChainId } from "@orbs/domain/twap/utils";
 import { shortenAddress } from "@orbs/domain/utils/utils";
@@ -75,9 +78,7 @@ export function OrderDetail({
   };
   const valid = isOrderHash(hash);
   const query = useQuery({
-    queryKey: ["ops-order-inspection", source, hash],
-    queryFn: async ({ signal }) =>
-      (await getSpotOrder({ hash, source, signal })) ?? null,
+    ...spotOrderQueryOptions({ hash, source }, queryClient),
     enabled: valid,
     staleTime: 60_000,
     retry: 1,
@@ -103,13 +104,30 @@ export function OrderDetail({
   const configQuery = useSpotConfig();
   const inputToken = useToken(full?.order.witness.input?.token, chainId);
   const outputToken = useToken(full?.order.witness.output?.token, chainId);
+  const refreshOrder = async () => {
+    // A failed token lookup is briefly cached to prevent request storms.
+    // Explicit refresh should bypass that cooldown, retaining healthy metadata.
+    await Promise.all(
+      getTwapTokenReferences(full ? [full] : []).map(({ address, chainId }) => {
+        const queryKey = tokenQueryKey(address, chainId);
+        if (hasTokenSymbol(queryClient.getQueryData<Token | null>(queryKey)))
+          return;
+        return queryClient.invalidateQueries({
+          queryKey,
+          exact: true,
+          refetchType: "none",
+        });
+      }),
+    );
+    await query.refetch();
+  };
   // Keep the initial placeholder until amounts and app identity can render
   // together. Cached content stays visible during subsequent refreshes.
   const isLoading =
     query.isPending ||
     Boolean(
       full &&
-        (configQuery.isPending || inputToken.isLoading || outputToken.isLoading),
+      (configQuery.isPending || inputToken.isLoading || outputToken.isLoading),
     );
   const app = useSpotPartner(full?.order.witness.exchange.adapter, chainId);
   const adapterSearch = new URLSearchParams(
@@ -203,7 +221,7 @@ export function OrderDetail({
                   disabled={!valid || query.isFetching || isLoading}
                   aria-label="Refresh order"
                   aria-busy={query.isFetching || isLoading}
-                  onClick={() => void query.refetch()}
+                  onClick={() => void refreshOrder()}
                 >
                   <RefreshCw
                     aria-hidden

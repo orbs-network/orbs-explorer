@@ -67,6 +67,16 @@ function flushMetadataQueue(queue: MetadataQueue) {
         chainId,
         batch.controller.signal,
       )
+        // A cold token API or temporary RPC failure should not leave the
+        // order with unavailable metadata for the entire failure-cache period.
+        .catch((error) => {
+          if (batch.controller.signal.aborted) throw error;
+          return fetchTokenBatch(
+            group.map((entry) => entry.address),
+            chainId,
+            batch.controller.signal,
+          );
+        })
         .catch(() => [])
         .then((tokens) => {
           const byAddress = new Map(

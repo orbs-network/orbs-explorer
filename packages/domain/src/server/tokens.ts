@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const publicClient = getPublicClient(chainId);
+  const publicClient = getPublicClient(chainId, process.env.RPC_MAN_KEY);
   // Historical orders can refer to chains missing from the current RPC registry.
   // An empty metadata result lets the UI retain the token address as its label.
   if (!publicClient) return NextResponse.json([]);

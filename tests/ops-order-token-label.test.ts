@@ -51,6 +51,8 @@ test("order token labels accept embedded symbols only for the actual token addre
 test("token labels use a skeleton while pending and an explicit fallback after unavailable metadata settles", () => {
   assert.match(render(), /data-slot="skeleton"/);
   const unavailable = render(undefined, null);
-  assert.match(unavailable, />Unknown token</);
+  assert.match(unavailable, />0xaaaa\.\.\.aaaa</);
+  assert.match(unavailable, /Token symbol unavailable/);
+  assert.doesNotMatch(unavailable, /Unknown token/);
   assert.doesNotMatch(unavailable, /data-slot="skeleton"/);
 });

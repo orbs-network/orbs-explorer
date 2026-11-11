@@ -64,7 +64,7 @@ export function tradingAppPartnerHref(
   return partnerHref(
     row.partnerId,
     query,
-    "overview",
+    undefined,
     rowChainIds(row, chainIdOverride),
   );
 }

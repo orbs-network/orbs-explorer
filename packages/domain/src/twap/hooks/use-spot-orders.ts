@@ -7,7 +7,8 @@ import {
 } from "@tanstack/react-query";
 import { REACT_QUERY_KEYS } from "../../consts";
 import { useQueryFilterParams } from "../../hooks/use-query-filter-params";
-import { getSpotOrder, getSpotOrdersPage } from "../api";
+import { getSpotOrdersPage } from "../api";
+import { spotOrderQueryOptions } from "../order-query";
 import { useMemo } from "react";
 
 import { useTwapSinkApiUrl } from "../../hooks/use-twap-sink-url";
@@ -85,28 +86,8 @@ export function useSpotOrderQuery(hash?: string) {
   const queryClient = useQueryClient();
   const sinkApiUrl = useTwapSinkApiUrl();
   const source = useSearchParams().get("order_source") ?? undefined;
-  const queryKey = useMemo(
-    () => [REACT_QUERY_KEYS.spotOrder, hash, sinkApiUrl, source],
-    [hash, sinkApiUrl, source],
-  );
   return useQuery({
-    queryKey,
-    queryFn: async ({ signal }) => {
-      const res = await getSpotOrder({
-        signal,
-        hash: hash as string,
-        source,
-        sinkApiUrl,
-      });
-      if (res)
-        await preloadTokenMetadata(
-          queryClient,
-          getTwapTokenReferences([res]),
-          signal,
-        );
-      return res ?? null;
-    },
-    enabled: /^0x[a-fA-F0-9]{64}$/.test(hash ?? ""),
+    ...spotOrderQueryOptions({ hash, source, sinkApiUrl }, queryClient),
     staleTime: 10_000,
     refetchInterval: (order) => {
       return ["pending", "eligible"].includes(

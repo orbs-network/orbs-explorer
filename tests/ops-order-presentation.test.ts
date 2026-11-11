@@ -118,7 +118,7 @@ test("order summary keeps service amounts exact while moving raw integer compari
     "Price can't meet condition: expected 146258.50, got 70951.12 (70951120361712178198254 vs. 146258503401360544217690) - 48.51%";
   assert.equal(
     conciseOrderMessage(raw),
-    "Trading condition not met: expected 146258.50, currently 70951.12 (51.49% below target).",
+    "Trading condition not met: expected 146,258.50, currently 70,951.12 (51.49% below target).",
   );
   assert.equal(
     conciseOrderMessage("RPC Request failed.\nDetailed payload"),
@@ -129,6 +129,47 @@ test("order summary keeps service amounts exact while moving raw integer compari
     "Chunk executed successfully (fill event)",
   );
   assert.ok(conciseOrderMessage("x".repeat(400)).length <= 240);
+});
+
+test("expiry messages render the last quoted amounts in token units with the target-relative difference", () => {
+  const message =
+    "Deadline reached, last state: Price can't meet condition: expected 649040.21, got 646913.21 - 99.67%";
+  assert.equal(
+    conciseOrderMessage(message, "USDC"),
+    "Deadline reached. Last check: minimum required 649,040.21 USDC, quoted output 646,913.21 USDC (0.33% below target).",
+  );
+  assert.equal(
+    conciseOrderMessage(message),
+    "Deadline reached. Last check: minimum required 649,040.21, quoted output 646,913.21 (0.33% below target).",
+  );
+  assert.equal(
+    conciseOrderMessage(
+      "Expired, last state: Trigger price not met, current output 147000.39 > triggerLower 139000.73 - 94.80%",
+      "USDT",
+    ),
+    "Deadline reached. Last check: trigger target 139,000.73 USDT, quoted output 147,000.39 USDT (5.76% above target).",
+  );
+  assert.equal(
+    conciseOrderMessage("Deadline reached, last state: pending"),
+    "Deadline reached, last state: pending",
+  );
+});
+
+test("readable condition amounts preserve large-number precision and use raw comparisons for tiny differences", () => {
+  assert.equal(
+    conciseOrderMessage(
+      "Price can't meet condition: expected 9007199254740993.12, got 9007199254740000.12",
+      "TOKEN",
+    ),
+    "Trading condition not met: expected 9,007,199,254,740,993.12 TOKEN, currently 9,007,199,254,740,000.12 TOKEN (<0.01% below target).",
+  );
+  assert.equal(
+    conciseOrderMessage(
+      "Deadline reached, last state: Price can't meet condition: expected 0.00, got 0.00 (99 vs. 100) - 99%",
+      "WETH",
+    ),
+    "Deadline reached. Last check: minimum required 0.00 WETH, quoted output 0.00 WETH (1% below target).",
+  );
 });
 
 test("condition messages show target-relative differences instead of the reported ratio", () => {

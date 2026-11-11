@@ -346,6 +346,7 @@ export function OrderSummary({
 }) {
   const chainId = getTwapOrderChainId(full);
   const witness = full.order.witness;
+  const { data: outputToken } = useToken(witness.output.token, chainId);
   const status = getOverviewOrderStatus(list);
   const error = latestOrderError(full);
   const chunks = sortedOrderChunks(full.metadata.chunks ?? []);
@@ -443,7 +444,10 @@ export function OrderSummary({
                   </div>
                 ) : (
                   <p className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                    {conciseOrderMessage(message || summary || "")}
+                    {conciseOrderMessage(
+                      message || summary || "",
+                      outputToken?.symbol,
+                    )}
                   </p>
                 )}
                 {primary?.timestamp && (
@@ -873,7 +877,13 @@ function ChunkRecord({ chunk, full }: { chunk: OrderChunk; full: Order }) {
   const succeeded = /^success$/i.test(chunk.status);
   const message = chunkReason(chunk);
   const outputShortfall = parseOutputShortfall(message ?? "");
-  const readableMessage = message ? conciseOrderMessage(message) : undefined;
+  const { data: outputToken } = useToken(
+    chunk.outToken || full.order.witness.output.token,
+    chainId,
+  );
+  const readableMessage = message
+    ? conciseOrderMessage(message, outputToken?.symbol)
+    : undefined;
   const rawReason = chunk.extraTitle?.trim() || message;
   return (
     <Card

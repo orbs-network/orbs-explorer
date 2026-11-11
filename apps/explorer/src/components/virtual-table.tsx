@@ -1,7 +1,12 @@
 "use client";
 
 import React from "react";
-import { TableVirtuoso } from "react-virtuoso";
+import {
+  TableVirtuoso,
+  type ContextProp,
+  type ItemProps,
+  type TableProps,
+} from "react-virtuoso";
 import {
   TableBody,
   TableCell,
@@ -21,6 +26,94 @@ type Column<T> = {
   text: string;
 };
 
+type RowContext<T> = {
+  mobile: boolean;
+  select?: (item: T) => void;
+  tableItems: T[];
+  onRowHover?: (item: T) => void;
+  title: string;
+};
+
+function VirtualRow<T>({
+  item: _item,
+  context,
+  children,
+  ...props
+}: ItemProps<T> & ContextProp<RowContext<T>>) {
+  const { mobile, select, tableItems, onRowHover, title } = context;
+  const index = props["data-index"];
+  const item = tableItems[index];
+  return (
+    <TableRow
+      {...props}
+      tabIndex={select && item ? 0 : undefined}
+      aria-label={
+        select && item
+          ? `View ${title.toLowerCase()} details, row ${index + 1}`
+          : undefined
+      }
+      onClick={
+        item && select
+          ? (event) => {
+              if (
+                (event.target as HTMLElement).closest(
+                  "a, button, input, select",
+                )
+              )
+                return;
+              select(item);
+            }
+          : undefined
+      }
+      onKeyDown={
+        item && select
+          ? (event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                select(item);
+              }
+            }
+          : undefined
+      }
+      onMouseEnter={item && onRowHover ? () => onRowHover(item) : undefined}
+      className={cn(
+        mobile && "block border-b-8 border-background p-4",
+        !select && "cursor-default",
+      )}
+    >
+      {children}
+    </TableRow>
+  );
+}
+
+function VirtualRoot({
+  context: _context,
+  ...props
+}: TableProps & ContextProp<unknown>) {
+  return <table {...props} className="w-full caption-bottom text-sm" />;
+}
+function VirtualHead({
+  context: _context,
+  ...props
+}: React.ComponentProps<typeof TableHeader> & ContextProp<unknown>) {
+  return <TableHeader {...props} />;
+}
+function VirtualBody({
+  context: _context,
+  ...props
+}: React.ComponentProps<typeof TableBody> & ContextProp<unknown>) {
+  return <TableBody {...props} />;
+}
+
+// Stable rows preserve focus, scroll measurements, and the preview trigger across renders.
+const tableComponents = {
+  Table: VirtualRoot,
+  TableHead: VirtualHead,
+  TableBody: VirtualBody,
+  TableRow: VirtualRow,
+};
+
 export function VirtualTable<T>({
   isLoading,
   isError = false,
@@ -37,6 +130,7 @@ export function VirtualTable<T>({
   onRowHover,
   title = "Recent Orders",
   headerAction,
+  rowAction,
 }: {
   isLoading: boolean;
   isError?: boolean;
@@ -53,16 +147,10 @@ export function VirtualTable<T>({
   onRowHover?: (item: T) => void;
   title?: string;
   headerAction?: React.ReactNode;
+  rowAction?: { label: string; render: (item: T) => React.ReactNode };
 }) {
   const mobile = useMobile();
   const select = mobile ? (onMobileRowClick ?? onSelect) : onSelect;
-  const activate = (event: React.KeyboardEvent, item: T) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      select?.(item);
-    }
-  };
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-panel">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -152,65 +240,15 @@ export function VirtualTable<T>({
         )
       ) : (
         <div className="overflow-x-auto">
-          <TableVirtuoso
+          <TableVirtuoso<T, RowContext<T>>
             useWindowScroll
             totalCount={tableItems.length}
             overscan={200}
             endReached={() => {
               if (hasNextPage && !isFetchingNextPage) fetchNextPage();
             }}
-            components={{
-              Table: ({ context: _context, ...props }) => (
-                <table {...props} className="w-full caption-bottom text-sm" />
-              ),
-              TableHead: TableHeader,
-              TableBody,
-              TableRow: ({ children, ...props }) => {
-                const index = (props as { "data-index"?: number })[
-                  "data-index"
-                ];
-                const item =
-                  index === undefined ? undefined : tableItems[index];
-                return (
-                  <TableRow
-                    {...props}
-                    tabIndex={select && item ? 0 : undefined}
-                    aria-label={
-                      select && item
-                        ? `View ${title.toLowerCase()} details, row ${Number(index) + 1}`
-                        : undefined
-                    }
-                    onClick={
-                      item && select
-                        ? (event) => {
-                            if (
-                              (event.target as HTMLElement).closest(
-                                "a, button, input, select",
-                              )
-                            )
-                              return;
-                            select(item);
-                          }
-                        : undefined
-                    }
-                    onKeyDown={
-                      item && select
-                        ? (event) => activate(event, item)
-                        : undefined
-                    }
-                    onMouseEnter={
-                      item && onRowHover ? () => onRowHover(item) : undefined
-                    }
-                    className={cn(
-                      mobile && "block border-b-8 border-background p-4",
-                      !select && "cursor-default",
-                    )}
-                  >
-                    {children}
-                  </TableRow>
-                );
-              },
-            }}
+            context={{ mobile, select, tableItems, onRowHover, title }}
+            components={tableComponents}
             fixedHeaderContent={
               mobile
                 ? undefined
@@ -221,30 +259,55 @@ export function VirtualTable<T>({
                           {label.text}
                         </TableHead>
                       ))}
+                      {rowAction && (
+                        <TableHead className="w-16 text-right">
+                          {rowAction.label}
+                        </TableHead>
+                      )}
                     </TableRow>
                   )
             }
             itemContent={(index) => {
               const item = tableItems[index];
-              return desktopRows.map((row, columnIndex) => (
-                <TableCell
-                  key={row.text}
-                  className={cn(
-                    row.className,
-                    mobile &&
-                      "flex items-center justify-between gap-4 whitespace-normal px-0 py-1.5",
+              return (
+                <>
+                  {desktopRows.map((row, columnIndex) => (
+                    <TableCell
+                      key={row.text}
+                      className={cn(
+                        row.className,
+                        mobile &&
+                          "flex items-center justify-between gap-4 whitespace-normal px-0 py-1.5",
+                      )}
+                    >
+                      {mobile && (
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {headerLabels[columnIndex]?.text}
+                        </span>
+                      )}
+                      <div className={cn(mobile && "min-w-0 text-right")}>
+                        <row.Component item={item} />
+                      </div>
+                    </TableCell>
+                  ))}
+                  {rowAction && (
+                    <TableCell
+                      className={cn(
+                        "text-right",
+                        mobile &&
+                          "flex items-center justify-between px-0 py-1.5",
+                      )}
+                    >
+                      {mobile && (
+                        <span className="text-xs text-muted-foreground">
+                          {rowAction.label}
+                        </span>
+                      )}
+                      {rowAction.render(item)}
+                    </TableCell>
                   )}
-                >
-                  {mobile && (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {headerLabels[columnIndex]?.text}
-                    </span>
-                  )}
-                  <div className={cn(mobile && "min-w-0 text-right")}>
-                    <row.Component item={item} />
-                  </div>
-                </TableCell>
-              ));
+                </>
+              );
             }}
           />
         </div>

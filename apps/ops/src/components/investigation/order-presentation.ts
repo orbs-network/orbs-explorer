@@ -1,4 +1,3 @@
-import { formatUnits } from "viem";
 import { getTargetDifferenceLabel } from "@orbs/domain/activity/order-condition";
 import type { ListOrder, Order, OrderChunk } from "@orbs/domain/twap/types";
 import { getOverviewOrderStatus } from "@orbs/domain/twap/utils/orders-overview";
@@ -149,41 +148,10 @@ export function latestOrderError(order: Order): OrderChunk | undefined {
   );
 }
 
-/** Format only when token decimals and nonnegative integer raw units are known. */
-export function tokenUnits(
-  raw: unknown,
-  decimals: unknown,
-): string | undefined {
-  if (
-    typeof raw !== "string" ||
-    !/^\d+$/.test(raw.trim()) ||
-    typeof decimals !== "number" ||
-    !Number.isInteger(decimals) ||
-    decimals < 0 ||
-    decimals > 255
-  )
-    return;
-  return formatUnits(BigInt(raw.trim()), decimals);
-}
-
-/** Round to four decimals (four significant digits below one), keeping exact integer precision. */
-export function compactTokenAmount(amount: string): string {
-  const [integer, fraction = ""] = amount.split(".");
-  const leadingZeros = fraction.match(/^0*/)?.[0].length ?? 0;
-  const precision = integer === "0" ? Math.min(leadingZeros + 4, 12) : 4;
-  if (integer === "0" && leadingZeros >= 12 && /[1-9]/.test(fraction))
-    return "<0.000000000001";
-  const kept = fraction.slice(0, precision).padEnd(precision, "0");
-  const roundUp = (fraction[precision] ?? "0") >= "5";
-  const rounded = (BigInt(`${integer}${kept}`) + BigInt(roundUp ? 1 : 0))
-    .toString()
-    .padStart(precision + 1, "0");
-  const grouped = rounded
-    .slice(0, -precision)
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const short = rounded.slice(-precision).replace(/0+$/, "");
-  return `${grouped}${short ? `.${short}` : ""}`;
-}
+export {
+  tokenUnits,
+  compactTokenAmount,
+} from "@orbs/domain/utils/token-amount";
 
 export interface OutputShortfall {
   balance: string;
@@ -226,27 +194,49 @@ export function parseOutputShortfall(
   };
 }
 
+/** Service condition amounts are already decimal-adjusted; group digits without rescaling or rounding. */
+function conditionAmount(value: string, symbol?: string): string {
+  const [integer, fraction] = value.replaceAll(",", "").split(".");
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${grouped}${fraction === undefined ? "" : `.${fraction}`}${symbol ? ` ${symbol}` : ""}`;
+}
+
 /** Keep raw service values in the disclosure, never infer units or a cause. */
-export function conciseOrderMessage(message: string): string {
+export function conciseOrderMessage(
+  message: string,
+  outputSymbol?: string,
+): string {
   if (parseOutputShortfall(message))
     return "Swap output is below the required minimum after fees.";
   const firstLine = message.split("\n")[0].trim();
-  const condition = firstLine.match(
+  const expiry = firstLine.match(
+    /^(?:Deadline reached|(?:Order )?expired),\s*last state:\s*(.+)$/i,
+  );
+  const check = expiry?.[1] ?? firstLine;
+  const condition = check.match(
     /^Price can't meet condition: expected ([\d.,]+), got ([\d.,]+)/i,
   );
   if (condition) {
-    const raw = firstLine.match(/\((\d+)\s+vs\.?\s+(\d+)\)/i);
+    const raw = check.match(/\((\d+)\s+vs\.?\s+(\d+)\)/i);
     const difference = raw
       ? getTargetDifferenceLabel(raw[1], raw[2])
       : getTargetDifferenceLabel(condition[2], condition[1]);
-    return `Trading condition not met: expected ${condition[1]}, currently ${condition[2]}${difference ? ` (${difference})` : ""}.`;
+    const expected = conditionAmount(condition[1], outputSymbol);
+    const current = conditionAmount(condition[2], outputSymbol);
+    return expiry
+      ? `Deadline reached. Last check: minimum required ${expected}, quoted output ${current}${difference ? ` (${difference})` : ""}.`
+      : `Trading condition not met: expected ${expected}, currently ${current}${difference ? ` (${difference})` : ""}.`;
   }
-  const trigger = firstLine.match(
+  const trigger = check.match(
     /^Trigger price not met,\s*current output\s+([\d.,]+)\s*[<>]\s*trigger(?:Lower|Upper)?\s+([\d.,]+)/i,
   );
   if (trigger) {
     const difference = getTargetDifferenceLabel(trigger[1], trigger[2]);
-    return `Trigger condition not met: target ${trigger[2]}, currently ${trigger[1]}${difference ? ` (${difference})` : ""}.`;
+    const target = conditionAmount(trigger[2], outputSymbol);
+    const current = conditionAmount(trigger[1], outputSymbol);
+    return expiry
+      ? `Deadline reached. Last check: trigger target ${target}, quoted output ${current}${difference ? ` (${difference})` : ""}.`
+      : `Trigger condition not met: target ${target}, currently ${current}${difference ? ` (${difference})` : ""}.`;
   }
   const readable = firstLine.replace(/\s*\(\d{16,}\s+vs\.?\s+\d{16,}\)/g, "");
   return readable.length > 240 ? `${readable.slice(0, 237)}…` : readable;

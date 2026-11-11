@@ -11,16 +11,19 @@ const getChain = (chainId?: number) => {
   );
 };
 
-export const getPublicClient = (chainId: number) => {
+export const getPublicClient = (chainId: number, rpcKey?: string) => {
   const chain = getChain(chainId);
   if (!chain) return undefined;
   const rpcBaseUrl = process.env.NEXT_PUBLIC_RPC_URL?.trim();
+  const rpcQuery = new URLSearchParams({
+    chainId: String(chainId),
+    appId: "debug-tool",
+  });
+  if (rpcKey?.trim()) rpcQuery.set("key", rpcKey.trim());
   const urls = [
     ...new Set([
       ...(rpcBaseUrl
-        ? [
-            `${rpcBaseUrl.replace(/\/$/, "")}/rpc?chainId=${chainId}&appId=debug-tool`,
-          ]
+        ? [`${rpcBaseUrl.replace(/\/$/, "")}/rpc?${rpcQuery}`]
         : []),
       ...chain.rpcUrls.default.http,
     ]),

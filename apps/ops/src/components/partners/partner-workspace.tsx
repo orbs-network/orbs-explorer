@@ -17,6 +17,7 @@ import {
 } from "@/components/loading-skeletons";
 import { OrderFilters } from "@/components/order-filters";
 import { Page } from "@/components/page";
+import { BackButton } from "@/components/back-button";
 import { PartnerViewTabs } from "./partner-view-tabs";
 import { ExportOrders } from "@/components/orders-overview/export-orders";
 import { formatOrderDate } from "@/components/orders-overview/overview-display";
@@ -28,6 +29,7 @@ import { buildSpotOverview } from "@/lib/overview-data";
 import {
   PARTNER_VIEWS,
   getPartnerView,
+  globalScopeHref,
   partnerHref,
   legacyPartnerOrdersHref,
   partnerScopeSearch,
@@ -233,6 +235,13 @@ export function PartnerWorkspace({
   return (
     <Page>
       <div className="space-y-3 sm:space-y-4">
+        {orderHash === null && (
+          <nav aria-label="Partner navigation">
+            <BackButton
+              fallbackHref={globalScopeHref("/", search, partnerId)}
+            />
+          </nav>
+        )}
         {orderHash === null && (
           <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             {partnerIdentity}

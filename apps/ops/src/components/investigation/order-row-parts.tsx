@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Copy as CopyIcon } from "lucide-react";
 import type { ListOrder } from "@orbs/domain/twap/types";
@@ -138,21 +139,26 @@ export function OrderIdentityCell({
   order,
   partner,
   scope,
+  actions,
 }: {
   order: ListOrder;
   partner?: string;
   scope: OrderNavigationScope;
+  actions?: ReactNode;
 }) {
   return (
     <div className="min-w-44 space-y-1">
-      <Link
-        href={orderDetailHref(order.hash, order.source, scope)}
-        aria-label={`Open order ${order.hash}`}
-        title={`Order ${order.hash}`}
-        className="inline-flex min-h-8 rounded-sm text-sm text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <OrderRowPair order={order} allowCopy={false} />
-      </Link>
+      <div className="flex items-center justify-between gap-1">
+        <Link
+          href={orderDetailHref(order.hash, order.source, scope)}
+          aria-label={`Open order ${order.hash}`}
+          title={`Order ${order.hash}`}
+          className="inline-flex min-h-8 min-w-0 rounded-sm text-sm text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <OrderRowPair order={order} allowCopy={false} />
+        </Link>
+        {actions}
+      </div>
       {partner && <p className="text-xs text-muted-foreground">{partner}</p>}
       <p
         className="font-mono text-[11px] text-muted-foreground"

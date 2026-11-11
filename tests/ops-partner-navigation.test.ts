@@ -27,17 +27,17 @@ test("24-hour period persists between global and partner views", () => {
   }
 });
 
-test("partner tabs expose only Overview and Orders", () => {
+test("partner tabs start with Orders and retain Overview", () => {
   assert.deepEqual(
     PARTNER_TABS.map((tab) => tab.value),
-    ["overview", "orders"],
+    ["orders", "overview"],
   );
   const views = PARTNER_TABS.flatMap((tab) => [...tab.views]);
   const visible = PARTNER_VIEWS;
   assert.equal(views.length, visible.length);
   assert.equal(new Set(views).size, views.length);
   assert.deepEqual(new Set(views), new Set(visible.map((view) => view.value)));
-  assert.equal(PARTNER_TABS[0].views[0], "overview");
+  assert.equal(PARTNER_TABS[0].views[0], "orders");
   for (const tab of PARTNER_TABS) {
     for (const view of tab.views) {
       const url = new URL(
@@ -135,7 +135,7 @@ test("card-local networks override the global selection including an explicit em
   const local = partnerHref("spark", search, "markets", [" 43114 ", "43114"]);
   const url = new URL(local, "https://ops.example");
   assert.deepEqual(url.searchParams.getAll("chain_id"), ["43114"]);
-  assert.equal(url.searchParams.has("view"), false);
+  assert.equal(url.searchParams.get("view"), "overview");
   assert.equal(url.searchParams.has("partner_id"), false);
   assert.deepEqual(
     partnerScopeSearch("spark", search, []).getAll("chain_id"),
@@ -218,10 +218,12 @@ test("partner review and chart selections keep their exact cohort inside the Ord
     assert.equal(url.searchParams.has(key), false);
 });
 
-test("invalid period and view values use the existing overview and seven-day defaults", () => {
-  assert.equal(getPartnerView("unknown"), "overview");
-  assert.equal(getPartnerView("HEALTH"), "overview");
-  assert.equal(getPartnerView(null), "overview");
+test("missing and invalid partner views default to Orders, preserving explicit Overview and legacy views", () => {
+  assert.equal(getPartnerView("unknown"), "orders");
+  assert.equal(getPartnerView("HEALTH"), "orders");
+  assert.equal(getPartnerView(null), "orders");
+  assert.equal(getPartnerView(), "orders");
+  assert.equal(getPartnerView("overview"), "overview");
   assert.equal(getPartnerView("orders"), "orders");
   assert.equal(getPartnerView("charts"), "overview");
   assert.equal(getPartnerView("markets"), "overview");
@@ -244,7 +246,7 @@ test("retired partner market views return to Overview with the same scope", () =
     );
     assert.equal(url.pathname, "/partners/quickswap");
     assert.equal(getPartnerView(view), "overview");
-    assert.equal(url.searchParams.has("view"), false);
+    assert.equal(url.searchParams.get("view"), "overview");
     assert.equal(url.searchParams.get("period"), "30");
     assert.deepEqual(url.searchParams.getAll("chain_id"), ["137", "1"]);
     assert.equal(url.searchParams.has("partner_id"), false);
@@ -277,9 +279,48 @@ test("global navigation carries only canonical global scope and honors route own
   );
   assert.equal(
     globalScopeHref("/orders/0x123", search, "TEAFI"),
-    "/orders/0x123?period=30&chain_id=137&chain_id=43114&partner_id=teaFi",
+    "/orders/0x123?period=30&chain_id=137&chain_id=43114",
   );
   assert.equal(globalScopeHref("/", "invalid=ignored"), "/");
+});
+
+test("leaving a partner never adds its route identity to global filters", () => {
+  const search =
+    "period=30&chain_id=137&chain_id=42161&partner_id=kodiak&view=orders";
+  for (const destination of [
+    "/orders",
+    "/charts",
+    "/markets",
+    "/performance",
+  ]) {
+    const url = new URL(
+      globalScopeHref(destination, search, "kodiak"),
+      "https://ops.example",
+    );
+    assert.equal(url.searchParams.has("partner_id"), false);
+    assert.equal(url.searchParams.get("period"), "30");
+    assert.deepEqual(url.searchParams.getAll("chain_id"), ["137", "42161"]);
+  }
+  // A deliberately selected app filter on another global page is retained.
+  assert.equal(
+    new URL(
+      globalScopeHref("/orders", search),
+      "https://ops.example",
+    ).searchParams.get("partner_id"),
+    "kodiak",
+  );
+});
+
+test("Overview navigation clears every query filter from global and partner pages", () => {
+  const search = new URLSearchParams(
+    "period=30&chain_id=137&chain_id=42161&partner_id=kodiak&order_status=failed&order_search=usdc&order_swapper=0xabc&view=orders&source=v2&app_search=sushi",
+  );
+  const original = search.toString();
+  for (const query of [original, search]) {
+    assert.equal(globalScopeHref("/", query), "/");
+    assert.equal(globalScopeHref("/", query, "kodiak"), "/");
+  }
+  assert.equal(search.toString(), original);
 });
 
 test("global navigation refuses external URLs and ambiguous local paths", () => {

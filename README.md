@@ -365,6 +365,9 @@ Configure these variables in **ops**, separately for Preview and Production:
   with `openssl rand -hex 32`. Changing it invalidates existing sessions.
 - `NEXT_PUBLIC_RPC_URL`: optional RPC proxy, also configurable independently in
   explorer. Without it, token metadata uses public chain RPC endpoints.
+- `RPC_MAN_KEY`: optional server-only key for RPCMan. The token metadata API
+  appends it as the proxy's `key` query parameter. Keep it in the app's
+  `.env.local` and configure it separately in its Vercel environment.
 
 No new private error feed is added by this migration. Existing order-sink APIs
 remain as they were; future private error/log queries must be server-side in ops

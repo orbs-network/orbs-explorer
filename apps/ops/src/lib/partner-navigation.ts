@@ -10,22 +10,22 @@ import {
 
 export const PARTNER_VIEWS = [
   {
+    value: "orders",
+    label: "Orders",
+    description: "Search and filter this app’s order history.",
+  },
+  {
     value: "overview",
     label: "Overview",
     description:
       "Start with this app’s order totals, value, and latest activity.",
   },
-  {
-    value: "orders",
-    label: "Orders",
-    description: "Search and filter this app’s order history.",
-  },
 ] as const;
 
 export type PartnerView = (typeof PARTNER_VIEWS)[number]["value"];
 export const PARTNER_TABS = [
-  { value: "overview", label: "Overview", views: ["overview"] },
   { value: "orders", label: "Orders", views: ["orders"] },
+  { value: "overview", label: "Overview", views: ["overview"] },
 ] as const satisfies readonly {
   value: string;
   label: string;
@@ -78,13 +78,25 @@ export type LegacyPartnerView =
   | "tokens";
 
 export function getPartnerView(value?: string | null): PartnerView {
+  if (
+    [
+      "activity",
+      "outcomes",
+      "networks",
+      "charts",
+      "markets",
+      "routes",
+      "tokens",
+    ].includes(value ?? "")
+  )
+    return "overview";
   const canonical = ["health", "progress", "failures", "lookup"].includes(
     value ?? "",
   )
     ? "orders"
     : value;
   return (
-    PARTNER_VIEWS.find((view) => view.value === canonical)?.value ?? "overview"
+    PARTNER_VIEWS.find((view) => view.value === canonical)?.value ?? "orders"
   );
 }
 
@@ -204,28 +216,29 @@ export function partnerOrdersHref(
 export function partnerHref(
   partnerId: string,
   search: ScopeSearch,
-  view: PartnerView | LegacyPartnerView = "overview",
+  view?: PartnerView | LegacyPartnerView,
   chainIdsOverride?: readonly string[],
 ): string {
   const id = resolvePartnerId(partnerId);
   const params = partnerScopeSearch(id, search, chainIdsOverride);
   const legacy = legacyPartnerOrdersHref(
     id,
-    new URLSearchParams([...params, ["view", view]]),
+    new URLSearchParams([...params, ["view", view ?? "orders"]]),
   );
   if (legacy) return legacy;
   const selectedView = getPartnerView(view);
-  if (selectedView !== "overview") params.set("view", selectedView);
+  if (view !== undefined || selectedView !== "orders")
+    params.set("view", selectedView);
   // The route owns this scope; query partners are needed only on global pages.
   params.delete("partner_id");
   return `/partners/${encodeURIComponent(id)}${params.size ? `?${params}` : ""}`;
 }
 
-/** Entering All orders from a partner clears the app scope; other links retain it. */
+/** Overview starts unfiltered; other global views retain explicit global scope. */
 export function globalScopeHref(
   pathname: string,
   search: ScopeSearch,
-  partnerIdOverride?: string,
+  routePartnerId?: string,
 ): string {
   if (
     !pathname.startsWith("/") ||
@@ -234,8 +247,8 @@ export function globalScopeHref(
   ) {
     throw new TypeError("Operational navigation requires a local pathname.");
   }
-  const params = globalScopeSearch(search, partnerIdOverride);
-  if (pathname === "/orders" && partnerIdOverride !== undefined)
-    params.delete("partner_id");
+  if (pathname === "/") return "/";
+  const params = globalScopeSearch(search);
+  if (routePartnerId !== undefined) params.delete("partner_id");
   return `${pathname}${params.size ? `?${params.toString()}` : ""}`;
 }
