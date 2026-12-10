@@ -12,11 +12,11 @@ import {
 } from "@/components/operations/primitives";
 import { PortalFilterBar } from "@/components/partner-portal/portal-filters";
 import { PortalTable } from "@/components/partner-portal/portal-table";
-import { PaymentChart } from "@/components/partner-portal/payment-chart";
 import {
-  PortalEvents,
-  lookupLink,
-} from "@/components/partner-portal/portal-events";
+  PaymentChart,
+  SetupSubmissionsChart,
+} from "@/components/partner-portal/portal-daily-charts";
+import { PortalEvents } from "@/components/partner-portal/portal-events";
 import { getPortalAnalytics } from "@/lib/partner-portal-analytics";
 import {
   portalHref,
@@ -165,6 +165,7 @@ async function Analytics({ filters }: { filters: PortalFilters }) {
             label: "Portal activity",
             content: (
               <>
+                <SetupSubmissionsChart days={data.daily.buckets} />
                 <div className="grid gap-4 lg:grid-cols-2">
                   {[
                     {
@@ -178,18 +179,6 @@ async function Analytics({ filters }: { filters: PortalFilters }) {
                       rows: data.failures.events.buckets,
                       first: "Event",
                       empty: "No failed actions recorded.",
-                    },
-                    {
-                      title: "Active wallets by event count",
-                      rows: data.topWallets.buckets,
-                      first: "Wallet",
-                      empty: "No wallet addresses reported.",
-                    },
-                    {
-                      title: "Most visited setup steps",
-                      rows: data.setup.steps.buckets,
-                      first: "Setup step",
-                      empty: "No setup steps recorded.",
                     },
                   ].map((group) => (
                     <Panel key={group.title} title={group.title}>
@@ -211,8 +200,6 @@ async function Analytics({ filters }: { filters: PortalFilters }) {
                               >
                                 {row.key}
                               </Link>
-                            ) : group.first === "Wallet" ? (
-                              lookupLink(filters, row.key, true)
                             ) : (
                               row.key
                             ),
@@ -281,16 +268,18 @@ export default async function PartnerPortalPage({
   const key = portalHref(filters, { page: filters.page });
   return (
     <Page className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Partner Portal analytics
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Follow Spot fees and Perps deposits, investigate failures, and trace a
-          wallet’s activity.
-        </p>
+      <header className="space-y-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Partner Portal analytics
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Follow Spot fees and Perps deposits, investigate failures, and trace
+            a wallet’s activity.
+          </p>
+        </div>
+        <PortalFilterBar filters={filters} />
       </header>
-      <PortalFilterBar key={`filters:${key}`} filters={filters} />
       <Suspense
         key={key}
         fallback={<AnalyticsSkeleton label="Loading portal analytics" />}

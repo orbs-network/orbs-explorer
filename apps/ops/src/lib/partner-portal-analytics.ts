@@ -57,6 +57,7 @@ export interface Daily extends Count {
   visits: Count;
   attempts: Count;
   successes: Count;
+  submissionFailures: Count;
   paymentRequests: Count;
   paymentSuccess: Count;
   paymentFailures: Count;
@@ -69,9 +70,7 @@ interface Aggregations {
   successes: Count;
   wallets: { value: number };
   failures: Count & { events: Ranking; reasons: Ranking };
-  setup: { steps: Ranking };
   daily: { buckets: Daily[] };
-  topWallets: Ranking;
   payments: { buckets: Record<string, Count> };
 }
 async function search<T>(body: object): Promise<T> {
@@ -241,7 +240,6 @@ export async function getPortalAnalytics(filters: PortalFilters) {
       aggs: {
         ...activity,
         wallets: { cardinality: { field: "walletAddress.keyword" } },
-        topWallets: terms("walletAddress"),
         daily: {
           date_histogram: {
             field: "timestampIso",
@@ -251,6 +249,14 @@ export async function getPortalAnalytics(filters: PortalFilters) {
           },
           aggs: {
             ...activity,
+            submissionFailures: {
+              filter: {
+                bool: {
+                  filter: [event("submission-failed")],
+                  must_not: [rejectionSignal],
+                },
+              },
+            },
             paymentRequests: { filter: paymentEvents("request") },
             paymentSuccess: { filter: paymentEvents("success") },
             paymentFailures: {
@@ -261,7 +267,6 @@ export async function getPortalAnalytics(filters: PortalFilters) {
             },
           },
         },
-        setup: { filter: event("setup-step"), aggs: { steps: terms("step") } },
         failures: {
           filter: failed,
           aggs: { events: terms("event"), reasons: terms("reason") },

@@ -21,6 +21,7 @@ export type FilterBadge = {
   key: string;
   category?: string;
   label: string;
+  displayLabel?: ReactNode;
   icon?: ReactNode;
   onRemove?: () => void;
 };
@@ -257,7 +258,7 @@ export function FilterDrawer<Value extends object>({
                   </span>
                 )}
                 <span className="min-w-0 break-words text-[11px]">
-                  {badge.label}
+                  {badge.displayLabel ?? badge.label}
                 </span>
                 {badge.onRemove && (
                   <Button

@@ -1,10 +1,9 @@
 "use client";
-import Link from "next/link";
+
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Search } from "lucide-react";
 import { Input } from "@orbs/ui/controls/input";
 import { Button } from "@orbs/ui/controls/button";
+import { FilterDrawer, type FilterBadge } from "@orbs/ui/filter-drawer";
 import {
   InvestigationSelect,
   InvestigationSelectItem,
@@ -16,89 +15,111 @@ import {
   type PortalFilters,
 } from "@/lib/portal-filters";
 
+const defaults = portalFilters({});
+const selectKeys = ["days", "product", "category", "outcome"] as const;
+const labels = {
+  days: "Period (UTC)",
+  product: "Product",
+  category: "Activity",
+  outcome: "Outcome",
+  search: "Search",
+  event: "Event",
+};
+
 export function PortalFilterBar({ filters }: { filters: PortalFilters }) {
   const router = useRouter();
-  const [draft, setDraft] = useState(filters);
+  function apply(next: PortalFilters) {
+    const search = next.search.trim();
+    const view = search && search !== filters.search ? "events" : next.view;
+    router.push(portalHref(next, { search, view }), { scroll: false });
+  }
+
+  const badges: FilterBadge[] = [];
+  for (const key of [...selectKeys, "search", "event"] as const) {
+    const isDefault = filters[key] === defaults[key];
+    if (isDefault && key !== "days") continue;
+    const label =
+      key === "search" || key === "event"
+        ? filters[key]
+        : Object.entries(portalOptions[key]).find(
+            ([value]) => value === filters[key],
+          )?.[1];
+    const value = label ?? filters[key];
+    badges.push({
+      key,
+      label: `${labels[key]}: ${value}`,
+      displayLabel: (
+        <span className="text-xs">
+          <span className="text-muted-foreground">{labels[key]} </span>
+          <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
+            {value}
+          </strong>
+        </span>
+      ),
+      onRemove: isDefault
+        ? undefined
+        : () => apply({ ...filters, [key]: defaults[key] }),
+    });
+  }
+
   return (
-    <form
-      aria-label="Filter portal analytics"
-      className="grid gap-3 rounded-xl bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        router.push(
-          portalHref(draft, {
-            search: draft.search.trim(),
-            view:
-              draft.search.trim() && draft.search !== filters.search
-                ? "events"
-                : draft.view,
-          }),
-          {
-            scroll: false,
-          },
-        );
-      }}
+    <FilterDrawer
+      value={filters}
+      clearValue={defaults}
+      onApply={apply}
+      badges={badges}
+      description="Filter Partner Portal analytics by period, product, activity, outcome, or search."
+      emptyLabel=""
     >
-      {filters.event && (
-        <div className="col-span-full flex items-center gap-2 text-sm">
-          Event: {filters.event}
-          <Button asChild size="sm" variant="outline">
-            <Link href={portalHref(filters, { event: "" })}>
-              Clear event filter
-            </Link>
-          </Button>
-        </div>
-      )}
-      {(["days", "product", "category", "outcome"] as const).map((key) => (
-        <InvestigationSelect
-          key={key}
-          label={
-            {
-              days: "Period (UTC)",
-              product: "Product",
-              category: "Activity",
-              outcome: "Outcome",
-            }[key]
-          }
-          value={draft[key]}
-          onChange={(value) => setDraft({ ...draft, [key]: value })}
-        >
-          {Object.entries(portalOptions[key]).map(([value, label]) => (
-            <InvestigationSelectItem key={value} value={value}>
-              {label}
-            </InvestigationSelectItem>
+      {(draft, setDraft) => (
+        <>
+          {selectKeys.map((key) => (
+            <InvestigationSelect
+              key={key}
+              label={labels[key]}
+              value={draft[key]}
+              onChange={(value) => setDraft({ ...draft, [key]: value })}
+            >
+              {Object.entries(portalOptions[key]).map(([value, label]) => (
+                <InvestigationSelectItem key={value} value={value}>
+                  {label}
+                </InvestigationSelectItem>
+              ))}
+            </InvestigationSelect>
           ))}
-        </InvestigationSelect>
-      ))}
-      <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
-        <label
-          htmlFor="portal-search"
-          className="text-xs font-medium text-muted-foreground"
-        >
-          Find a wallet, session, workspace, transaction, or event
-        </label>
-        <Input
-          type="search"
-          id="portal-search"
-          placeholder="Enter an address, ID, name, or prefix"
-          maxLength={128}
-          value={draft.search}
-          onChange={(e) => setDraft({ ...draft, search: e.target.value })}
-        />
-      </div>
-      <div className="flex items-end gap-2">
-        <Button type="submit">
-          <Search aria-hidden />
-          Apply filters
-        </Button>
-        <Button
-          asChild
-          variant="ghost"
-          onClick={() => setDraft(portalFilters({}))}
-        >
-          <Link href="/partner-portal">Reset</Link>
-        </Button>
-      </div>
-    </form>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="portal-search"
+              className="block text-xs font-medium text-muted-foreground"
+            >
+              Find a wallet, session, workspace, transaction, or event
+            </label>
+            <Input
+              type="search"
+              id="portal-search"
+              placeholder="Enter an address, ID, name, or prefix"
+              maxLength={128}
+              value={draft.search}
+              onChange={(event) =>
+                setDraft({ ...draft, search: event.target.value })
+              }
+            />
+          </div>
+          {draft.event && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="break-all">Event: {draft.event}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setDraft({ ...draft, event: "" })}
+              >
+                Clear event filter
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </FilterDrawer>
   );
 }
