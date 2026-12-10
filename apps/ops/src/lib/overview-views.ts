@@ -125,5 +125,5 @@ export function serializeSavedOverviewViews(
 /** Saved state can only navigate to the local Overview page. */
 export function overviewViewHref(query: string): string {
   const canonical = canonicalOverviewQuery(query);
-  return `/${canonical ? `?${canonical}` : ""}`;
+  return `/spot${canonical ? `?${canonical}` : ""}`;
 }

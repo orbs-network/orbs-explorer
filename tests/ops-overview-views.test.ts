@@ -24,7 +24,7 @@ test("24-hour placement period survives saved-view round trips", () => {
   assert.equal(saved.query, input.query);
   assert.equal(
     overviewViewHref(saved.query),
-    "/?period=1&partner_id=sushiswap",
+    "/spot?period=1&partner_id=sushiswap",
   );
 });
 
@@ -148,13 +148,13 @@ test("restoring a view always produces a local overview destination and strips u
     "next=https://evil.example&source=v1",
     "q".repeat(4097),
   ]) {
-    assert.equal(overviewViewHref(query), "/");
+    assert.equal(overviewViewHref(query), "/spot");
   }
   assert.equal(
     overviewViewHref(
       "period=all&overview_signal_view=review&redirect=%2Forders",
     ),
-    "/?period=all&overview_signal_view=review",
+    "/spot?period=all&overview_signal_view=review",
   );
 });
 

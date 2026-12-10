@@ -4,7 +4,7 @@ import { Button } from "@orbs/ui/controls/button";
 import { ArrowLeft } from "lucide-react";
 import { usePageBack } from "./page-history-provider";
 
-export function BackButton({ fallbackHref = "/" }: { fallbackHref?: string }) {
+export function BackButton({ fallbackHref = "/spot" }: { fallbackHref?: string }) {
   const goBack = usePageBack();
 
   return (

@@ -238,7 +238,7 @@ export function PartnerWorkspace({
         {orderHash === null && (
           <nav aria-label="Partner navigation">
             <BackButton
-              fallbackHref={globalScopeHref("/", search, partnerId)}
+              fallbackHref={globalScopeHref("/spot", search, partnerId)}
             />
           </nav>
         )}

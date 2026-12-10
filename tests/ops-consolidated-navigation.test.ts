@@ -114,7 +114,7 @@ test("retired views return to Overview without retaining query filters", () => {
       path,
       "period=30&chain_id=137&chain_id=1&partner_id=quick&security_view=health&adapter_view=address&data_view=fields&order_search=hidden&market_view=coverage",
     );
-    assert.equal(url.pathname, "/");
+    assert.equal(url.pathname, "/spot");
     assert.equal(url.search, "");
     assert.equal(consolidatedViewHref(url.pathname, url.search), undefined);
   }

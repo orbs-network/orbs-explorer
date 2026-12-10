@@ -12,5 +12,5 @@ export async function RetiredMonitoringPage({
     for (const item of Array.isArray(value) ? value : value ? [value] : [])
       params.append(key, item);
   }
-  redirect(globalScopeHref("/", params));
+  redirect(globalScopeHref("/spot", params));
 }

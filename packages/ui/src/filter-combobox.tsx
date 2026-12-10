@@ -67,6 +67,7 @@ export function FilterCombobox({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(-1);
+  const pointerActive = useRef(false);
   const [placement, setPlacement] = useState({
     side: "below" as "above" | "below",
     maxHeight: 280,
@@ -154,21 +155,22 @@ export function FilterCombobox({
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
   useEffect(() => {
-    if (open && active >= 0)
+    if (open && active >= 0 && !pointerActive.current)
       listRef.current
         ?.querySelector<HTMLElement>(`[data-option-index="${active}"]`)
         ?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
 
   const handleSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    pointerActive.current = false;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActive((index) =>
+      setActive((active) =>
         event.key === "ArrowDown"
-          ? Math.min(index + 1, matches.length - 1)
-          : index < 0
+          ? Math.min(active + 1, matches.length - 1)
+          : active < 0
             ? matches.length - 1
-            : Math.max(0, index - 1),
+            : Math.max(0, active - 1),
       );
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
@@ -228,6 +230,7 @@ export function FilterCombobox({
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
+              pointerActive.current = false;
               showOptions();
               setActive(event.key === "ArrowDown" ? 0 : matches.length - 1);
             } else if (event.key === "Escape" && open) {
@@ -338,9 +341,12 @@ export function FilterCombobox({
                   tabIndex={-1}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => select(option)}
-                  onPointerMove={() => setActive(index)}
+                  onPointerMove={() => {
+                    pointerActive.current = true;
+                    setActive(index);
+                  }}
                   className={cn(
-                    "flex w-full min-w-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm hover:bg-accent",
+                    "flex w-full min-w-0 items-center gap-2 rounded px-2.5 py-2 text-left text-sm transition-none hover:bg-accent dark:hover:bg-accent",
                     active === index && "bg-accent text-accent-foreground",
                   )}
                 >

@@ -20,7 +20,7 @@ export function consolidatedViewHref(
       "/run-telegram-alerts",
     ].includes(pathname)
   )
-    return target("/");
+    return target("/spot");
   if (pathname === "/health") {
     const fields: Record<string, string> = { order_status: "active" };
     if (current.get("active_scope") !== "placement") fields.period = "all";
@@ -70,7 +70,7 @@ export function consolidatedViewHref(
   if (pathname === "/failures")
     return target("/orders", { order_status: "failed" });
   if (pathname === "/markets" && current.get("market_view") === "coverage")
-    return target("/");
+    return target("/spot");
   if (pathname === "/markets" && current.get("market_view") === "demand")
     return target("/markets", { market_view: "tokens" });
 }

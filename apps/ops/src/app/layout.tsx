@@ -22,8 +22,8 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 export const metadata: Metadata = {
-  title: "Orbs Spot",
-  description: "Orbs Spot dashboard",
+  title: "Orbs Ops",
+  description: "Orbs Ops dashboard",
   robots: { index: false, follow: false },
 };
 

@@ -61,7 +61,6 @@ export function Metric({
   orders?: ListOrder[];
   tone?: "default" | "warning" | "danger";
 }) {
-  const { inspectOrders } = useOperationsData();
   const content = (
     <>
       <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -86,6 +85,27 @@ export function Metric({
   const base =
     "flex min-w-0 flex-col items-stretch justify-start rounded-xl bg-card p-4 text-left";
   return orders ? (
+    <OrderMetricButton label={label} orders={orders} base={base}>
+      {content}
+    </OrderMetricButton>
+  ) : (
+    <div className={base}>{content}</div>
+  );
+}
+
+function OrderMetricButton({
+  label,
+  orders,
+  base,
+  children,
+}: {
+  label: string;
+  orders: ListOrder[];
+  base: string;
+  children: ReactNode;
+}) {
+  const { inspectOrders } = useOperationsData();
+  return (
     <Button
       variant="ghost"
       size="content"
@@ -95,10 +115,8 @@ export function Metric({
       aria-label={`Inspect ${label.toLowerCase()} (${orders.length} orders)`}
       className={`${base} transition-colors enabled:hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none`}
     >
-      {content}
+      {children}
     </Button>
-  ) : (
-    <div className={base}>{content}</div>
   );
 }
 

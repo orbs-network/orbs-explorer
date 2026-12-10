@@ -317,8 +317,8 @@ test("Overview navigation clears every query filter from global and partner page
   );
   const original = search.toString();
   for (const query of [original, search]) {
-    assert.equal(globalScopeHref("/", query), "/");
-    assert.equal(globalScopeHref("/", query, "kodiak"), "/");
+    assert.equal(globalScopeHref("/spot", query), "/spot");
+    assert.equal(globalScopeHref("/spot", query, "kodiak"), "/spot");
   }
   assert.equal(search.toString(), original);
 });

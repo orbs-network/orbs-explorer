@@ -20,10 +20,10 @@ export default async function LoginPage() {
           <p className="text-xs font-medium uppercase tracking-widest text-primary">
             Orbs · Internal
           </p>
-          <h1 className="text-2xl font-semibold">Orbs Spot</h1>
+          <h1 className="text-2xl font-semibold">Orbs Ops</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Sign in with your @{getStaffDomain()} Google account to view order
-            activity and operational tools.
+            Sign in with your @{getStaffDomain()} Google account to access the
+            operations miniapps.
           </p>
         </div>
         {isAuthConfigured() ? (

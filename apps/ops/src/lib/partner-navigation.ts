@@ -247,7 +247,12 @@ export function globalScopeHref(
   ) {
     throw new TypeError("Operational navigation requires a local pathname.");
   }
-  if (pathname === "/") return "/";
+  if (
+    pathname === "/" ||
+    pathname === "/spot" ||
+    pathname === "/partner-portal"
+  )
+    return pathname;
   const params = globalScopeSearch(search);
   if (routePartnerId !== undefined) params.delete("partner_id");
   return `${pathname}${params.size ? `?${params.toString()}` : ""}`;
