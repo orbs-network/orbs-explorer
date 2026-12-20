@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import { requireStaffUser } from "@/lib/auth";
+import { requirePortalUser, requireStaffUser } from "@/lib/auth";
 import { StaffActions } from "./staff-actions";
 import Link from "next/link";
 import Image from "next/image";
@@ -18,7 +18,10 @@ export async function MiniappShell({
   navigation?: ComponentType<MiniappNavigationProps>;
   children: ReactNode;
 }) {
-  const user = await requireStaffUser();
+  const user =
+    app === "partner-portal"
+      ? await requirePortalUser()
+      : await requireStaffUser();
   return (
     <Navigation
       brand={

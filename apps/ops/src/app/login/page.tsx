@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getStaffUser } from "@/lib/auth";
+import { isPortalPath, staffReturnPath } from "@/lib/login-path";
+import { getPortalUser, getStaffUser } from "@/lib/auth";
 import {
   getGoogleClientId,
   getStaffDomain,
@@ -7,8 +8,15 @@ import {
 } from "@/lib/auth-config";
 import { StaffSignIn } from "@/components/staff-sign-in";
 
-export default async function LoginPage() {
-  if (await getStaffUser()) redirect("/");
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string | string[] }>;
+}) {
+  const { returnTo } = await searchParams;
+  const destination = staffReturnPath(returnTo);
+  const portal = isPortalPath(destination);
+  if (await (portal ? getPortalUser() : getStaffUser())) redirect(destination);
   return (
     <main
       id="main-content"
@@ -30,6 +38,7 @@ export default async function LoginPage() {
           <StaffSignIn
             clientId={getGoogleClientId()}
             domain={getStaffDomain()}
+            returnTo={destination}
           />
         ) : (
           <p

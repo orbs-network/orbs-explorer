@@ -278,6 +278,12 @@ export default async function PartnerPortalPage({
             a wallet’s activity.
           </p>
         </div>
+        <Link
+          href="/partner-portal/payments"
+          className="inline-flex min-h-11 items-center text-sm text-link hover:underline"
+        >
+          Payment lookup
+        </Link>
         <PortalFilterBar filters={filters} />
       </header>
       <Suspense

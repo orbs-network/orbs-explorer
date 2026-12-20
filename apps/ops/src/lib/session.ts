@@ -72,3 +72,8 @@ export async function readSessionToken(
     return null;
   }
 }
+
+export async function readPortalSession(token?: string) {
+  const user = await readSessionToken(token);
+  return user?.email.toLowerCase().endsWith("@orbs.com") ? user : null;
+}

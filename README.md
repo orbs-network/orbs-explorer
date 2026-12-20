@@ -14,6 +14,12 @@ import either app. Keep internal credentials, authorization, and operational
 features in `apps/ops`; a shared package does not make a data source private.
 Application navigation stays with its owning app.
 
+## Partner Portal admin
+
+Open **Payment lookup** at `/partner-portal/payments` in Ops and enter the paying wallet to check Spot and Perps on Arbitrum One. Each verified payment includes an Arbiscan link and a downloadable JSON receipt. The signed-in browser calls `POST /api/portal-admin/payments` with `{ address }`. Use `GET /api/portal-admin/setups` for the full setup list, including pending reviews.
+
+Set `PARTNER_PORTAL_URL` on Ops to the portal origin and configure the same dedicated `PARTNER_PORTAL_ADMIN_TOKEN` (32 or more random characters) on both servers. Access requires a verified Orbs Google staff session even when sign-in is disabled elsewhere in Ops.
+
 ## Local development
 
 Use Node.js 22+ and pnpm 10.6.5 (`corepack enable` if needed).

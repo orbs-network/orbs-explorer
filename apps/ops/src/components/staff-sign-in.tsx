@@ -7,9 +7,11 @@ import { InlineSkeleton } from "./loading-skeletons";
 export function StaffSignIn({
   clientId,
   domain,
+  returnTo = "/",
 }: {
   clientId: string;
   domain: string;
+  returnTo?: string;
 }) {
   // Google calls this option `hd`; the installed wrapper still types its legacy name.
   const workspaceHint = { hd: domain };
@@ -52,7 +54,7 @@ export function StaffSignIn({
                 const data = await response.json();
                 if (!response.ok)
                   throw new Error(data.error || "Sign-in failed");
-                window.location.assign("/");
+                window.location.assign(returnTo);
               } catch (error) {
                 setError(
                   error instanceof Error

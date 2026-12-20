@@ -1,8 +1,18 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import { readSessionToken, SESSION_COOKIE } from "./session";
+import { staffLoginHref } from "./login-path";
+import { readPortalSession, readSessionToken, SESSION_COOKIE } from "./session";
 import { getAuthBypassUser } from "./auth-bypass";
+
+export async function getPortalUser() {
+  return readPortalSession((await cookies()).get(SESSION_COOKIE)?.value);
+}
+export async function requirePortalUser() {
+  const user = await getPortalUser();
+  if (!user) redirect(staffLoginHref("/partner-portal"));
+  return user;
+}
 
 export async function getStaffUser() {
   const bypassUser = getAuthBypassUser((await headers()).get("host"));

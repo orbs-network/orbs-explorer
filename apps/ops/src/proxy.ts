@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readSessionToken, SESSION_COOKIE } from "./lib/session";
 import { getAuthBypassUser } from "./lib/auth-bypass";
+import { isPortalPath, staffLoginHref } from "./lib/login-path";
+import {
+  readPortalSession,
+  readSessionToken,
+  SESSION_COOKIE,
+} from "./lib/session";
 import {
   TELEGRAM_ALERTS_ENABLED,
   telegramAlertsDisabledResponse,
@@ -15,7 +20,11 @@ export async function proxy(request: NextRequest) {
   )
     return telegramAlertsDisabledResponse();
   const bypassUser = getAuthBypassUser(request.headers.get("host"));
-  if (bypassUser && pathname === "/login") {
+  if (
+    bypassUser &&
+    pathname === "/login" &&
+    !isPortalPath(request.nextUrl.searchParams.get("returnTo"))
+  ) {
     return NextResponse.redirect(new URL("/", request.url));
   }
   if (
@@ -25,9 +34,12 @@ export async function proxy(request: NextRequest) {
   )
     return NextResponse.next();
 
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const portal = isPortalPath(pathname);
   const user =
-    bypassUser ||
-    (await readSessionToken(request.cookies.get(SESSION_COOKIE)?.value));
+    portal || pathname.startsWith("/api/portal-admin/")
+      ? await readPortalSession(token)
+      : bypassUser || (await readSessionToken(token));
   if (!user) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
@@ -38,7 +50,12 @@ export async function proxy(request: NextRequest) {
         },
       );
     }
-    return NextResponse.redirect(new URL("/login", request.url));
+    const login = portal
+      ? staffLoginHref(pathname + request.nextUrl.search)
+      : "/login";
+    const response = NextResponse.redirect(new URL(login, request.url));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   }
   const response = NextResponse.next();
   response.headers.set("Cache-Control", "private, no-store");
