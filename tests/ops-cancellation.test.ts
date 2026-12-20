@@ -15,13 +15,16 @@ const address = "0x" + "1".repeat(40);
 
 // Abort only once the request has reached the transport.
 function observeFetch(t: TestContext) {
-  const started = Promise.withResolvers<void>();
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
   const signals: AbortSignal[] = [];
   t.mock.method(globalThis, "fetch", (_input: unknown, init?: RequestInit) => {
     const signal = init?.signal;
     assert.ok(signal);
     signals.push(signal);
-    started.resolve();
+    markStarted();
     return new Promise<Response>((_, reject) => {
       signal.throwIfAborted();
       signal.addEventListener("abort", () => reject(signal.reason), {
@@ -29,7 +32,7 @@ function observeFetch(t: TestContext) {
       });
     });
   });
-  return { started: started.promise, signals };
+  return { started, signals };
 }
 
 test("cancelling a Portal render stops all three parallel analytics searches", async (t) => {
