@@ -183,6 +183,7 @@ export function PageHistoryProvider({ children }: { children: ReactNode }) {
         positions.current,
         index.current,
         currentHref(),
+        fallbackHref,
       );
       if (previous !== undefined) window.history.go(previous - index.current);
       else router.replace(fallbackHref);

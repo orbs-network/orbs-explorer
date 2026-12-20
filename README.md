@@ -16,9 +16,11 @@ Application navigation stays with its owning app.
 
 ## Partner Portal admin
 
+Open the **Partner Portal** dashboard in Ops to review setups, inspect workspace analytics, search deposits and grant payment credits. Every page in this miniapp, including dashboard analytics, requires an Orbs Google Workspace login.
+
 Open **Payment lookup** at `/partner-portal/payments` in Ops and enter the paying wallet to check Spot and Perps on Arbitrum One. Each verified payment includes an Arbiscan link and a downloadable JSON receipt. The signed-in browser calls `POST /api/portal-admin/payments` with `{ address }`. Use `GET /api/portal-admin/setups` for the full setup list, including pending reviews.
 
-Set `PARTNER_PORTAL_URL` on Ops to the portal origin and configure the same dedicated `PARTNER_PORTAL_ADMIN_TOKEN` (32 or more random characters) on both servers. Access requires a verified Orbs Google staff session even when sign-in is disabled elsewhere in Ops.
+Set `PARTNER_PORTAL_URL` on Ops to the portal origin and configure the same dedicated `PARTNER_PORTAL_ADMIN_TOKEN` (32 or more random characters) on both servers. Set `OPS_ADMIN_URL` on the portal to the Ops origin that staff use to sign grants. Configure `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` on Ops for WalletConnect. Deploy both applications together for the admin cutover.
 
 ## Local development
 
@@ -37,12 +39,7 @@ Do not overwrite existing local env files. Next.js loads each app's own
 `.env.local`; repository-root env files are not shared between apps. Existing
 local settings were relocated during migration.
 
-Google sign-in is temporarily disabled by default in all ops environments.
-Set `OPS_REQUIRE_GOOGLE_AUTH=true` to restore the gate. When restored,
-ops still skips Google sign-in locally when `OPS_LOCAL_AUTH_BYPASS=true` in
-`apps/ops/.env.local`. This applies only to `next dev` on localhost or loopback
-addresses; production builds and Vercel always require staff sign-in. Set it to
-`false` to test Google sign-in locally. Browser localStorage does not control access.
+Local Ops development requires the Google Workspace configuration listed under Staff access.
 
 The overview now lives at `/` in ops. The public `/twap/overview`, manual-alert
 page, and alert API routes are removed. Other existing explorer routes remain.
@@ -347,18 +344,13 @@ loads or is refreshed; no background monitoring or notifications are added.
 
 ## Staff access
 
-Ops temporarily allows access without Google sign-in, including deployed pages
-and internal APIs. The navigation displays **Sign-in disabled**. Set
-`OPS_REQUIRE_GOOGLE_AUTH=true` in the ops environment to restore staff access
-checks; restart or redeploy after changing it.
-
-When enabled, ops uses Google Workspace sign-in with server-side verification of Google's
+Ops requires Google Workspace sign-in with server-side verification of Google's
 signature, issuer, audience, expiry, verified email, and hosted domain. The
 allowed domain defaults to `orbs.com` (`OPS_GOOGLE_DOMAIN` can override it).
 An eight-hour signed session is stored in an HTTP-only, SameSite cookie, marked
 Secure in production. Protected pages check the session on the server, and
 internal API handlers check it independently. The dashboard does not allow
-access when auth configuration is missing and the gate is enabled.
+access when auth configuration is missing.
 
 Configure these variables in **ops**, separately for Preview and Production:
 

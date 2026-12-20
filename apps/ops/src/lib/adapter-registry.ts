@@ -1,5 +1,4 @@
 import { isAddress } from "viem";
-import { PARTNERS } from "@orbs/domain/partners";
 import type { SpotConfig } from "@orbs/domain/twap/types";
 import { getSpotPartnerIdentity } from "@orbs/domain/twap/partner-catalog";
 
@@ -24,8 +23,6 @@ export type AdapterRegistry = {
   registrations: AdapterRegistration[];
   available: boolean;
 };
-
-const knownPartnerIds = new Set<string>(PARTNERS.map((partner) => partner.id));
 
 export function addressFormat(value: unknown): AddressFormat {
   if (typeof value !== "string" || !value.trim()) return "missing";
@@ -77,9 +74,7 @@ export function buildAdapterRegistry(
     }
     const partner = {
       id: identity.partnerId,
-      name: knownPartnerIds.has(identity.partnerId)
-        ? identity.partnerName
-        : partnerName?.trim() || identity.partnerName,
+      name: partnerName ?? partnerId,
     };
     registrations.push({ chainId, address, partner, source });
     if (addressFormat(address) !== "valid" || isZeroAddress(address)) return;

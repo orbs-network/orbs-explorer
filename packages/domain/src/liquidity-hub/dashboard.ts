@@ -1,7 +1,5 @@
-import { PARTNERS } from "../partners";
-import { LIQUIDITY_HUB_PARTNER_CHAINS } from "./partner-chains";
+import { canonicalPartnerId, partnerOverride } from "../partners";
 import type { LiquidityHubSwap } from "./types";
-import type { Partners } from "../types";
 
 export type LHPartnerStats = {
   partnerId: string;
@@ -17,22 +15,18 @@ export type LHPartnerWithId = {
   partnerName: string;
 };
 
-function getPartnerName(partnerId: string): string {
-  const id = partnerId.toLowerCase();
-  const p = PARTNERS.find(
-    (item) =>
-      item.id.toLowerCase() === id ||
-      item.identifiers.some((i) => i.toLowerCase() === id)
+export function getLHPartners(ids: string[]): LHPartnerWithId[] {
+  const unique = new Set(
+    ids
+      .map((id) => canonicalPartnerId(id.trim().toLowerCase()))
+      .filter(Boolean),
   );
-  return p?.name ?? partnerId;
-}
-
-export function getLHPartners(): LHPartnerWithId[] {
-  const ids = Object.keys(LIQUIDITY_HUB_PARTNER_CHAINS) as Partners[];
-  return ids.map((id) => ({
-    partnerId: id,
-    partnerName: getPartnerName(id),
-  }));
+  return [...unique]
+    .sort()
+    .map((partnerId) => ({
+      partnerId,
+      partnerName: partnerOverride(partnerId)?.name ?? partnerId,
+    }));
 }
 
 function isSuccessSwap(swap: LiquidityHubSwap): boolean {
@@ -43,7 +37,7 @@ function isSuccessSwap(swap: LiquidityHubSwap): boolean {
 export function swapsToPartnerStats(
   swaps: LiquidityHubSwap[],
   partnerId: string,
-  partnerName: string
+  partnerName: string,
 ): LHPartnerStats {
   let totalUsd = 0;
   let success = 0;
@@ -66,20 +60,11 @@ export function swapsToPartnerStats(
 
 export function swapBelongsToPartner(
   swap: LiquidityHubSwap,
-  partnerId: string
+  partnerId: string,
 ): boolean {
-  const dex = (swap.dex ?? "").toLowerCase();
-  const p = PARTNERS.find(
-    (item) =>
-      item.id.toLowerCase() === partnerId.toLowerCase() ||
-      item.identifiers.some(
-        (i) => i.toLowerCase() === partnerId.toLowerCase()
-      )
-  );
-  if (!p) return dex === partnerId.toLowerCase();
   return (
-    p.id.toLowerCase() === dex ||
-    p.identifiers.some((i) => i.toLowerCase() === dex)
+    canonicalPartnerId(swap.dex ?? "").toLowerCase() ===
+    canonicalPartnerId(partnerId).toLowerCase()
   );
 }
 

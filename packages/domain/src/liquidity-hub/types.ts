@@ -252,7 +252,6 @@ export interface LiquidityHubQuote {
     warnings?: string[];
     swap: LiquidityHubSwap;
     quotes: LiquidityHubQuote[];
-    clientLogs: any[];
     quote?: LiquidityHubQuote;
   }
 

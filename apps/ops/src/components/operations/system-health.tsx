@@ -706,12 +706,11 @@ export function SystemHealth({
           aria-label="Refresh API and service health"
           title="Refresh API and service health"
         >
-          <RefreshCw
-            aria-hidden
-            className={
-              isRefreshing ? "animate-spin motion-reduce:animate-none" : ""
-            }
-          />
+          {isRefreshing && !hasEvaluation ? (
+            <InlineSkeleton label="Loading service health" className="size-4" />
+          ) : (
+            <RefreshCw aria-hidden />
+          )}
         </Button>
       }
     >

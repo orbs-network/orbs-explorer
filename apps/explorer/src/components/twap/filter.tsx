@@ -1,6 +1,8 @@
 "use client";
 
 import { URL_QUERY_KEYS } from "@orbs/domain/consts";
+import { useSpotConfig } from "@orbs/domain/twap/hooks/use-spot-config";
+import { getPartnerChainPairs } from "@orbs/domain/twap/utils/orders-overview";
 import { Status } from "@orbs/domain/types";
 import { QueryFilters } from "@/components/query-filters";
 
@@ -67,14 +69,22 @@ const SwapStatusFilter = () => {
 };
 
 export const OrdersFilter = () => {
+  const { data: config } = useSpotConfig();
+  const keys = new Set(
+    getPartnerChainPairs(config ?? null).map((pair) => pair.partnerName),
+  );
   return (
     <QueryFilters
       filters={{
         userFilter: true,
-        partnerIdFilter: true,
         chainIdFilter: true,
       }}
     >
+      <QueryFilters.Select
+        queryKey={URL_QUERY_KEYS.PARTNER_ID}
+        label="Trading apps"
+        options={[...keys].sort().map((key) => ({ label: key, value: key }))}
+      />
       <OrderIdFilter />
       <OrderStatusFilter />
       {/* <OrderTypeFilter /> */}

@@ -34,7 +34,6 @@ import { Token } from "@orbs/domain/types";
 import { useHeight } from "@orbs/domain/hooks/use-height";
 import { Switch } from "@orbs/ui/controls/switch";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@orbs/ui/controls/tabs";
 import { toast } from "sonner";
 
 import { TransactionDisplay } from "@/components/transaction-display";
@@ -146,16 +145,11 @@ const State = ({
     );
   }
 
-  const swapData = data as unknown as SwapQueryResponse;
   return (
     <Context.Provider
       value={{
-        swap: swapData.swap,
-        quotes: swapData.quotes,
-        clientLogs: swapData.clientLogs,
-        quote: swapData.quote,
+        ...data,
         isPreview,
-        warnings: swapData.warnings,
         onRefresh: () => refetch(),
         refreshing: isFetching,
         fetchedAt: dataUpdatedAt,
@@ -767,71 +761,6 @@ const LogTrace = () => {
             highlightActiveLine={false}
           />
         </div>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-const Logs = () => {
-  const { swap, clientLogs, quotes } = useSwapPageContext();
-
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <FileText className="w-4 h-4" />
-          Logs
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[80vh] h-full overflow-y-auto w-full sm:max-w-[98vw] sm:max-h-[95vh]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-primary" />
-            Transaction Logs
-          </DialogTitle>
-          <p className="text-sm text-muted-foreground font-mono">
-            {swap.sessionId}
-          </p>
-        </DialogHeader>
-        <Tabs defaultValue="swap" className="overflow-y-auto">
-          <div className="sticky top-0 z-10 bg-background pb-4">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="swap" className="gap-2">
-                <Receipt className="w-4 h-4" />
-                Swap
-              </TabsTrigger>
-              <TabsTrigger value="client" className="gap-2">
-                <FileText className="w-4 h-4" />
-                Client
-              </TabsTrigger>
-              <TabsTrigger value="quote" className="gap-2">
-                <PiggyBank className="w-4 h-4" />
-                Quotes
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent value="client" className="mt-0">
-            <div className="p-4 bg-muted/30 rounded-lg border border-border min-h-[200px] flex items-center justify-center">
-              <p className="text-muted-foreground text-sm">
-                Client logs not available
-              </p>
-            </div>
-          </TabsContent>
-          <TabsContent value="swap" className="mt-0">
-            <div className="p-4 bg-muted/30 rounded-lg border border-border min-h-[200px] flex items-center justify-center">
-              <p className="text-muted-foreground text-sm">
-                Swap logs not available
-              </p>
-            </div>
-          </TabsContent>
-          <TabsContent value="quote" className="mt-0">
-            <div className="p-4 bg-muted/30 rounded-lg border border-border min-h-[200px] flex items-center justify-center">
-              <p className="text-muted-foreground text-sm">
-                Quote logs not available
-              </p>
-            </div>
-          </TabsContent>
-        </Tabs>
       </DialogContent>
     </Dialog>
   );

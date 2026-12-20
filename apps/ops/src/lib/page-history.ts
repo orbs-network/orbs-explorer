@@ -19,6 +19,7 @@ export function previousPageIndex(
   positions: Record<number, PagePosition>,
   currentIndex: number,
   currentHref: string,
+  parentHref?: string,
 ): number | undefined {
   const currentPage = pageIdentity(currentHref);
   if (!currentPage) return undefined;
@@ -31,6 +32,16 @@ export function previousPageIndex(
     .sort((a, b) => b - a)
     .find((index) => {
       const identity = pageIdentity(positions[index].href);
-      return identity !== undefined && identity !== currentPage;
+      if (!identity || identity === currentPage) return false;
+      if (!parentHref) return true;
+      if (identity !== pageIdentity(parentHref)) return false;
+      const parent = new URL(parentHref, "https://orbs.local");
+      const candidate = new URL(positions[index].href, parent.origin);
+      if (parent.pathname === "/performance")
+        return candidate.search === parent.search;
+      return ["view", "product", "order_set"].every(
+        (key) =>
+          candidate.searchParams.get(key) === parent.searchParams.get(key),
+      );
     });
 }

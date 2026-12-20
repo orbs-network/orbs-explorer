@@ -5,12 +5,10 @@ import { snapshotFreshness } from "@/lib/overview-freshness";
 
 export function SnapshotFreshness({
   updatedAt,
-  refreshing = false,
   failed = false,
   mode = "polling",
 }: {
   updatedAt: number;
-  refreshing?: boolean;
   failed?: boolean;
   mode?: "polling" | "manual";
 }) {
@@ -26,7 +24,7 @@ export function SnapshotFreshness({
       document.removeEventListener("visibilitychange", update);
     };
   }, []);
-  const status = snapshotFreshness({ updatedAt, now, refreshing, failed });
+  const status = snapshotFreshness({ updatedAt, now, failed });
   const stale = mode === "manual" ? failed : status.stale;
   return (
     <span

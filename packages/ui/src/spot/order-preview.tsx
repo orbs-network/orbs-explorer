@@ -1,5 +1,6 @@
 "use client";
 
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye } from "lucide-react";
@@ -172,7 +173,7 @@ function PreviewDetails({
               variant="compact"
             />
             <span>{app.partnerName}</span>
-            <span>{full.metadata.orderType || "Type not reported"}</span>
+            <span>{getSpotOrderCategory(full) || "Type not reported"}</span>
           </div>
         </div>
         <Badge

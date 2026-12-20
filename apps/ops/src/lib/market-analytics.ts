@@ -1,3 +1,4 @@
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import type { ListOrder } from "@orbs/domain/twap/types";
 import type { Token } from "@orbs/domain/types";
 import { getTwapOrderChainId } from "@orbs/domain/twap/utils";
@@ -234,7 +235,7 @@ export function buildCategoricalCohorts(
     const label =
       field === "source"
         ? (order.source ?? "Source not provided")
-        : order.metadata.orderType?.trim() || "Type not provided";
+        : getSpotOrderCategory(order) || "Type not provided";
     const group = groups.get(label) ?? [];
     group.push(order);
     groups.set(label, group);

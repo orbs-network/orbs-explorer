@@ -9,11 +9,10 @@ import {
   getOrderValueUsd,
 } from "@orbs/domain/twap/utils/orders-overview";
 import type { ListOrder } from "@orbs/domain/twap/types";
-import { ChevronRight } from "lucide-react";
-import { cn } from "@orbs/domain/utils/utils";
-
-import { STATUS_COLORS, formatOrderUsd, formatShare } from "./overview-display";
+import { OutcomeDistribution } from "./outcome-distribution";
+import { formatOrderUsd } from "./overview-display";
 import { ExportOrders } from "./export-orders";
+import { failureGroups } from "@/lib/failure-groups";
 import { reportedNumber } from "@/lib/order-diagnostics";
 import {
   ordersScopeHref,
@@ -42,6 +41,12 @@ export function OrdersOverview({
     partnerIds: navigationScope.partnerIds,
   };
   const groups = useMemo(() => groupOverviewOrders(allOrders), [allOrders]);
+  const leading = useMemo(
+    () => failureGroups(groups.failed)[0],
+    [groups.failed],
+  );
+  const patterns = new URLSearchParams(ordersScopeHref(scope).split("?")[1]);
+  patterns.set("performance_view", "failures");
   const statuses: OverviewOrderStatus[] = [
     "failed",
     "active",
@@ -56,11 +61,14 @@ export function OrdersOverview({
     0,
   );
   return (
-    <section aria-label="Order outcomes" className="space-y-2.5">
+    <section
+      aria-label="Spot placement summary"
+      className="space-y-2 sm:space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           {report ? (
-            <h2 className="text-sm font-semibold">Placement activity</h2>
+            <h2 className="text-sm font-semibold">Spot placement activity</h2>
           ) : (
             <>
               <Link
@@ -97,10 +105,11 @@ export function OrdersOverview({
         <ExportOrders orders={allOrders} snapshotAt={report?.end} />
       </div>
       {report && (
-        <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-          {[
+        <ActivityMetrics
+          days={report.previous ? report.days : undefined}
+          metrics={[
             {
-              label: "Orders placed",
+              label: "Orders opened",
               value: report.current.orders.toLocaleString(),
               change: placementChange(
                 report.current.orders,
@@ -138,108 +147,103 @@ export function OrdersOverview({
               ),
               previous: report.previous?.apps.toLocaleString(),
             },
-          ].map((metric) => (
-            <div
-              key={metric.label}
-              className="min-w-0 rounded-xl bg-card px-3 py-3 sm:px-4 sm:py-3.5"
-            >
-              <dt className="text-xs text-muted-foreground">{metric.label}</dt>
-              <dd className="mt-1 truncate text-lg font-semibold tabular-nums sm:text-xl">
-                {metric.href ? (
-                  <Link
-                    href={metric.href}
-                    prefetch={false}
-                    className="rounded hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {metric.value}
-                  </Link>
-                ) : (
-                  metric.value
-                )}
-              </dd>
-              {report.previous && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {metric.change}
-                  </span>
-                  {/* Phones keep the change; the comparison detail needs more room. */}
-                  <span className="hidden sm:inline">
-                    {" "}
-                    vs previous {orderPeriodDuration(report.days)}
-                    {metric.previous ? ` (${metric.previous})` : ""}
-                  </span>
-                </p>
-              )}
-              {metric.note && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {metric.note}
-                </p>
-              )}
-            </div>
-          ))}
-        </dl>
+          ]}
+        />
       )}
-      <div
-        className={cn(
-          "grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-control-background sm:grid-cols-3",
-          statuses.length === 7 ? "xl:grid-cols-7" : "xl:grid-cols-6",
-        )}
-      >
-        {statuses.map((key) => (
-          <Link
-            key={key}
-            href={ordersScopeHref({
+      <OutcomeDistribution
+        rows={statuses.map((key) => {
+          const orders = groups[key];
+          return {
+            key,
+            label: OVERVIEW_STATUSES[key].label,
+            count: orders.length,
+            usd: orders.reduce(
+              (sum, order) => sum + getOrderValueUsd(order),
+              0,
+            ),
+            priced: orders.filter(
+              (order) => reportedNumber(order.totalUSDAmount) !== undefined,
+            ).length,
+            href: ordersScopeHref({
               ...scope,
               query: new URLSearchParams({ order_status: key }).toString(),
-            })}
-            prefetch={false}
-            aria-label={`View ${OVERVIEW_STATUSES[key].label.toLowerCase()} orders (${groups[key].length})`}
-            className={cn(
-              "min-w-0 bg-card px-3.5 py-2.5 text-left transition-colors hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-              statuses.length === 7 &&
-                "last:col-span-2 sm:last:col-span-3 xl:last:col-span-1",
-            )}
+            }),
+          };
+        })}
+      >
+        {report && leading && (
+          <Link
+            href={"/performance?" + patterns}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 text-sm sm:px-5 hover:bg-control-hover focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="flex items-center justify-between gap-1 text-xs font-medium">
-              <span>
-                {key === "active"
-                  ? "Active from this period"
-                  : OVERVIEW_STATUSES[key].label}
-              </span>
-              {groups[key].length > 0 && (
-                <ChevronRight
-                  aria-hidden
-                  className="size-3 shrink-0 text-muted-foreground"
-                />
-              )}
+            <span className="font-medium">Most common failure</span>
+            <span className="min-w-0 break-words text-muted-foreground">
+              {leading.reason}
             </span>
-            <span
-              className={cn(
-                "mt-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xl font-semibold tabular-nums",
-                groups[key].length
-                  ? STATUS_COLORS[key]
-                  : "text-muted-foreground",
-              )}
-            >
-              {groups[key].length.toLocaleString()}{" "}
-              <span className="text-[11px] font-normal text-muted-foreground">
-                {formatShare(groups[key].length, allOrders.length)}
-              </span>
+            <span className="tabular-nums">
+              {leading.orders.length} of {groups.failed.length} failed orders
             </span>
-            <span className="block text-[11px] text-muted-foreground">
-              {hasReportedUsd(groups[key])
-                ? formatOrderUsd(
-                    groups[key].reduce(
-                      (sum, o) => sum + getOrderValueUsd(o),
-                      0,
-                    ),
-                  )
-                : "—"}{" "}
-              placed
-            </span>
+            <span className="ml-auto text-link">Inspect patterns →</span>
           </Link>
-        ))}
-      </div>
+        )}
+      </OutcomeDistribution>
     </section>
+  );
+}
+
+export function ActivityMetrics({
+  days,
+  metrics,
+}: {
+  days?: number;
+  metrics: {
+    label: string;
+    value: string;
+    previous?: string;
+    change: string;
+    href?: string;
+    note?: string;
+  }[];
+}) {
+  return (
+    <dl className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 sm:gap-3">
+      {metrics.map((metric) => (
+        <div
+          key={metric.label}
+          className="min-w-0 rounded-xl bg-card px-3 py-3 sm:px-4 sm:py-3.5"
+        >
+          <dt className="text-xs text-muted-foreground">{metric.label}</dt>
+          <dd className="mt-1 truncate text-lg font-semibold tabular-nums sm:text-xl">
+            {metric.href ? (
+              <Link
+                href={metric.href}
+                prefetch={false}
+                className="rounded hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {metric.value}
+              </Link>
+            ) : (
+              metric.value
+            )}
+          </dd>
+          {days && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {metric.change}
+              </span>
+              {/* Phones keep the change; the comparison detail needs more room. */}
+              <span className="hidden sm:inline">
+                {" "}
+                vs previous {orderPeriodDuration(days)}
+                {metric.previous ? ` (${metric.previous})` : ""}
+              </span>
+            </p>
+          )}
+          {metric.note && (
+            <p className="mt-1 text-xs text-muted-foreground">{metric.note}</p>
+          )}
+        </div>
+      ))}
+    </dl>
   );
 }

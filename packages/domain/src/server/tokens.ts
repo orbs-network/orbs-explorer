@@ -43,7 +43,11 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const publicClient = getPublicClient(chainId, process.env.RPC_MAN_KEY);
+  const publicClient = getPublicClient(
+    chainId,
+    process.env.RPC_MAN_KEY,
+    request.signal,
+  );
   // Historical orders can refer to chains missing from the current RPC registry.
   // An empty metadata result lets the UI retain the token address as its label.
   if (!publicClient) return NextResponse.json([]);
@@ -90,6 +94,7 @@ export async function POST(request: Request) {
       },
     ]);
 
+    request.signal.throwIfAborted();
     let multicallResults;
     try {
       multicallResults = await publicClient.multicall({
@@ -97,12 +102,14 @@ export async function POST(request: Request) {
         allowFailure: true,
       });
     } catch {
+      request.signal.throwIfAborted();
       return NextResponse.json(
         { error: "Token metadata is unavailable" },
         { status: 502 },
       );
     }
 
+    request.signal.throwIfAborted();
     for (let i = 0; i < toFetch.length; i++) {
       const offset = i * 3;
       const decimals = multicallResults[offset]?.result as number | undefined;

@@ -28,6 +28,7 @@ export interface ListOrder {
   };
   order: {
     witness: {
+      start?: string;
       swapper?: string;
       deadline: string;
       epoch: number;
@@ -172,6 +173,9 @@ export interface TriggerPriceOrderWitness {
 }
 
 export interface TwapConfig {
+  website?: string;
+  name?: string;
+  solver?: string;
   type: string;
   adapter: `0x${string}`;
   fee: `0x${string}`;
@@ -182,6 +186,7 @@ export interface ChainDexes {
 }
 
 export interface ChainSpotConfig {
+  adapter?: Record<string, string>;
   dex?: ChainDexes;
   /** Identity-only adapters retained by the order services, including older deployments. */
   partnerAdapters?: SpotPartnerAdapter[];
@@ -252,6 +257,8 @@ export type ParsedOrderChunk = {
 };
 
 export enum SpotOrderType {
+  SWAP = "swap",
+  MARKET = "market",
   TAKE_PROFIT = "take_profit",
   STOP_LOSS_MARKET = "stop_loss_market",
   STOP_LOSS_LIMIT = "stop_loss_limit",

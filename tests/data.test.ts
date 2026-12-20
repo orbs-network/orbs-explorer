@@ -1,3 +1,4 @@
+import { getSpotOrderCategory } from "../packages/domain/src/twap/order-category";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import axios from "axios";
@@ -296,7 +297,7 @@ test("partner configuration loads current and historical app identities without 
   assert.deepEqual(config["43114"].partnerAdapters, [
     {
       partnerId: "blackhole",
-      partnerName: "Blackhole",
+      partnerName: "Blackhole-old-1",
       adapter: oldBlackholeAdapter,
     },
   ]);
@@ -323,12 +324,15 @@ test("historical identities remain network-specific and normalize known app alia
   }));
   const config = await getSpotConfig();
   assert.equal(config["137"].partnerAdapters?.[0].partnerId, "quickswap");
-  assert.equal(config["137"].partnerAdapters?.[0].partnerName, "Quickswap");
+  assert.equal(config["137"].partnerAdapters?.[0].partnerName, "Quick-old-1");
   assert.equal(config["42161"].partnerAdapters?.[0].partnerId, "ramses");
-  assert.equal(config["42161"].partnerAdapters?.[0].partnerName, "Ramses");
+  assert.equal(
+    config["42161"].partnerAdapters?.[0].partnerName,
+    "Ramses-old-1",
+  );
   assert.deepEqual(getSpotPartnerIdentity("Dragon-old-2"), {
     partnerId: "dragonswap",
-    partnerName: "DragonSwap",
+    partnerName: "Dragon-old-2",
   });
   assert.equal(getSpotPartnerIdentity("Spooky").partnerId, "spookyswap");
 });
@@ -381,7 +385,10 @@ test("available identity sources survive a failed current config or one order se
     return { data: statusCatalog() };
   });
   const config = await getSpotConfig();
-  assert.equal(config["43114"].partnerAdapters?.[0].partnerName, "Blackhole");
+  assert.equal(
+    config["43114"].partnerAdapters?.[0].partnerName,
+    "Blackhole-old-1",
+  );
   assert.equal(config["43114"].dex, undefined);
 });
 
@@ -432,4 +439,29 @@ test("configuration cancellation is never converted to a partial successful cata
     getSpotConfig(during.signal),
     /cancelled during loading/,
   );
+});
+
+test("spot categories respect trigger, scheduling and swap deadline precedence", () => {
+  const summary = listOrder();
+  summary.metadata = { orderType: "Limit Order", expectedChunks: 1 } as ListOrder["metadata"];
+  const start = Date.parse(summary.timestamp) / 1000;
+  const witness = summary.order.witness;
+  witness.deadline = String(start + 177);
+  assert.equal(getSpotOrderCategory(summary), "Swap");
+  witness.start = String(start - 3);
+  assert.equal(getSpotOrderCategory(summary), "Swap");
+  witness.start = String(start);
+  assert.equal(getSpotOrderCategory(summary), "Limit");
+  witness.deadline = String(start + 180);
+  summary.metadata.expectedChunks = 2;
+  assert.equal(getSpotOrderCategory(summary), "TWAP");
+  summary.metadata.orderType = "TWAP_STOP_LOSS_ORDER";
+  assert.equal(getSpotOrderCategory(summary), "Stop loss");
+  summary.metadata.orderType = "TWAP TP";
+  assert.equal(getSpotOrderCategory(summary), "Take profit");
+  const full = order({ limit: "100" });
+  Object.assign(full.order.witness, { start: String(start), deadline: String(start + 180) });
+  assert.equal(getSpotOrderType(full), SpotOrderType.SWAP);
+  full.order.witness.deadline = String(start + 181);
+  assert.equal(getSpotOrderType(full), SpotOrderType.LIMIT);
 });

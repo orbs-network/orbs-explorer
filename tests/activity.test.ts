@@ -162,10 +162,11 @@ test("swap execution status stays distinct from network confirmation", () => {
   assert.match(story.nextStep, /No blockchain transaction ID/);
 });
 
-test("unavailable optional quotes and logs preserve the primary swap outcome", async (t) => {
-  let calls = 0;
-  t.mock.method(axios, "post", async () => {
-    if (++calls > 1) throw new Error("Enrichment unavailable");
+test("Liquidity Hub reads only server logs and preserves the swap when quotes are unavailable", async (t) => {
+  const urls: string[] = [];
+  t.mock.method(axios, "post", async (url: string) => {
+    urls.push(url);
+    if (urls.length > 1) throw new Error("Enrichment unavailable");
     return {
       data: {
         hits: {
@@ -184,7 +185,9 @@ test("unavailable optional quotes and logs preserve the primary swap outcome", a
   });
   const result = await getLiquidityHubTx("session-1");
   assert.equal(result?.swap.swapStatus, "success");
-  assert.equal(result?.warnings.length, 2);
+  assert.equal(urls.length, 2);
+  assert.ok(urls.every(url => url.endsWith("/orbs-clob-poc10*/_search")));
+  assert.equal(result?.warnings.length, 1);
   assert.equal(result?.quote, undefined);
   assert.deepEqual(result?.quotes, []);
 });

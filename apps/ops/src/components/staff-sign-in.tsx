@@ -1,6 +1,7 @@
 "use client";
 
 import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
+import { useStaffSession } from "@/hooks/use-staff-session";
 import { useState } from "react";
 import { InlineSkeleton } from "./loading-skeletons";
 
@@ -15,8 +16,13 @@ export function StaffSignIn({
 }) {
   // Google calls this option `hd`; the installed wrapper still types its legacy name.
   const workspaceHint = { hd: domain };
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [googleError, setError] = useState("");
+  const {
+    submit,
+    pending,
+    error: sessionError,
+  } = useStaffSession("POST", () => window.location.assign(returnTo));
+  const error = googleError || sessionError;
   const [scriptReady, setScriptReady] = useState(false);
   return (
     <GoogleOAuthProvider
@@ -42,27 +48,9 @@ export function StaffSignIn({
           )}
           <GoogleLogin
             {...workspaceHint}
-            onSuccess={async ({ credential }) => {
+            onSuccess={({ credential }) => {
               setError("");
-              setPending(true);
-              try {
-                const response = await fetch("/api/auth/session", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ credential }),
-                });
-                const data = await response.json();
-                if (!response.ok)
-                  throw new Error(data.error || "Sign-in failed");
-                window.location.assign(returnTo);
-              } catch (error) {
-                setError(
-                  error instanceof Error
-                    ? error.message
-                    : "Sign-in failed. Try again.",
-                );
-                setPending(false);
-              }
+              submit(credential);
             }}
             onError={() => setError("Google sign-in failed. Try again.")}
             auto_select={false}

@@ -1,34 +1,8 @@
 /** Shared types used across both TWAP and Liquidity Hub. */
 
-export enum Partners {
-  SwapX = "swapx",
-  H2Finance = "h2finance",
-  SyncSwap = "syncswap",
-  Quickswap = "quickswap",
-  Spookyswap = "spookyswap",
-  Lynex = "lynex",
-  Thena = "thena",
-  Arbidex = "arbidex",
-  Chronos = "chronos",
-  Baseswap = "baseswap",
-  Pancakeswap = "pancakeswap",
-  Sushiswap = "sushiswap",
-  Dragonswap = "dragonswap",
-  Retro = "retro",
-  Fenix = "fenix",
-  TeaFi = "teaFi",
-  SparkDEX = "sparkdex",
-  Blackhole = "blackhole",
-  Yowie = "yowie",
-  Nami = "nami",
-  Kodiak = "kodiak",
-  Pangolin = "pangolin",
-}
-
 export type Partner = {
-  id: Partners;
+  id: string;
   website: string;
-  logo: string;
   name: string;
   identifiers: string[];
 };

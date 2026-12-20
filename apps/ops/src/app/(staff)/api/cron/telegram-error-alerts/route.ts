@@ -1,3 +1,4 @@
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { NextResponse } from "next/server";
 import { Redis } from "@upstash/redis";
 import TelegramBot from "node-telegram-bot-api";
@@ -64,7 +65,7 @@ async function markSeen(key: string): Promise<void> {
 // Order-sink API
 // ---------------------------------------------------------------------------
 
-async function fetchOrders(): Promise<Order[]> {
+async function fetchOrders(signal: AbortSignal): Promise<Order[]> {
   try {
     const all: Order[] = [];
     let page = 0;
@@ -73,6 +74,7 @@ async function fetchOrders(): Promise<Order[]> {
     while (hasMore) {
       const res = await fetch(
         `${SINK_API_URL}/orders?page=${page}&limit=${PAGE_LIMIT}`,
+        { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) },
       );
       if (!res.ok) {
         const body = await res.text();
@@ -164,8 +166,8 @@ export async function GET(request: Request) {
 
   try {
     const [allOrders, spotConfig, seenKeys] = await Promise.all([
-      fetchOrders(),
-      getSpotConfig(),
+      fetchOrders(request.signal),
+      getSpotConfig(request.signal),
       loadSeenKeys(),
     ]);
 
@@ -183,7 +185,7 @@ export async function GET(request: Request) {
       const hash = order.hash;
       const chainId = order.order?.witness?.chainid;
       const chainName = chainId ? getChainName(chainId) : "—";
-      const orderType = order.metadata.orderType ?? "—";
+      const orderType = getSpotOrderCategory(order) || "—";
       const link = `${EXPLORER_BASE}/twap/order/${hash}`;
 
       const partner = chainId

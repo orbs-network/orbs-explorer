@@ -1,5 +1,6 @@
 "use client";
 
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Token } from "@orbs/domain/types";
@@ -30,7 +31,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@orbs/ui/controls/tooltip";
-import { compactOrderType, reportedTime } from "./order-presentation";
+import { reportedTime } from "./order-presentation";
 import {
   formatOrderDate,
   STATUS_COLORS,
@@ -140,7 +141,7 @@ function OperationsPreviewDetails({
             <span aria-hidden className="text-muted-foreground/50">
               ·
             </span>
-            <span>{compactOrderType(full.metadata.orderType)}</span>
+            <span>{getSpotOrderCategory(full) || "—"}</span>
           </div>
         </div>
         <Badge

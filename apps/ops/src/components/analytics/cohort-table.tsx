@@ -3,7 +3,7 @@
 import { TableRow, TableHead, TableCell } from "@orbs/ui/controls/table";
 
 import { Button } from "@orbs/ui/controls/button";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ListOrder } from "@orbs/domain/twap/types";
 import { Input } from "@orbs/ui/controls/input";
 import {
@@ -50,8 +50,14 @@ export function CohortTable({
       : params.get("cohort_view") === "errors"
         ? "errors"
         : "outcomes";
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("orders");
+  const search = params.get("cohort_search") ?? "";
+  const sort = params.get("cohort_sort") ?? "orders";
+  const update = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    window.history.replaceState(null, "", pathname + "?" + next);
+  };
   const rows = useMemo(
     () =>
       groups
@@ -102,7 +108,7 @@ export function CohortTable({
           placeholder={`Search ${label.toLowerCase()}…`}
           value={search}
           onChange={(event) => {
-            setSearch(event.target.value);
+            update("cohort_search", event.target.value);
           }}
           className="min-w-40 flex-1"
         />
@@ -112,7 +118,7 @@ export function CohortTable({
             hideLabel
             value={sort}
             onChange={(value) => {
-              setSort(value);
+              update("cohort_sort", value);
             }}
           >
             <InvestigationSelectItem value="orders">
@@ -166,6 +172,13 @@ export function CohortTable({
               </SelectContent>
             </Select>
           </div>
+          <p className="text-sm text-muted-foreground">
+            {measure === "outcomes"
+              ? "Completion uses all placed orders in each row. Active orders can still change the results. Rows under 10 orders are marked as small samples."
+              : measure === "errors"
+                ? "Includes any reported execution error, even on orders that later completed. Shares use all orders in the row."
+                : "Only reported placed values contribute to USD statistics."}
+          </p>
           <CohortResults rows={filtered} label={label} mode={measure} />
         </div>
       ) : (
@@ -260,6 +273,9 @@ function CohortResults({
               >
                 {row.orders.length.toLocaleString()}
               </Button>
+              {mode === "outcomes" && row.orders.length < 10 && (
+                <span className="block text-xs">Small sample</span>
+              )}
             </TableCell>
             {mode === "outcomes" ? (
               <>
@@ -281,7 +297,7 @@ function CohortResults({
                       summary.outcomes.completed.length,
                       row.orders.length,
                     )}
-                    <span className="block text-[10px] text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {summary.outcomes.completed.length.toLocaleString()} /{" "}
                       {row.orders.length.toLocaleString()}
                     </span>
@@ -326,7 +342,7 @@ function CohortResults({
                     className={inspectClass}
                     onClick={() => inspectOrders(row.label, row.orders)}
                   >
-                    {formatOrderUsd(summary.value)}
+                    {summary.pricedCount ? formatOrderUsd(summary.value) : "—"}
                   </Button>
                 </TableCell>
                 {[summary.mean, summary.median, summary.p90].map(
@@ -338,7 +354,7 @@ function CohortResults({
                 )}
                 <TableCell className={`${cellClass} text-muted-foreground`}>
                   {formatShare(summary.pricedCount, row.orders.length)}
-                  <span className="block text-[10px]">
+                  <span className="block text-xs">
                     {summary.pricedCount.toLocaleString()} /{" "}
                     {row.orders.length.toLocaleString()}
                   </span>
@@ -361,7 +377,7 @@ function CohortResults({
                     }
                   >
                     {summary.withErrors.length.toLocaleString()}
-                    <span className="block text-[10px] text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {formatShare(
                         summary.withErrors.length,
                         row.orders.length,

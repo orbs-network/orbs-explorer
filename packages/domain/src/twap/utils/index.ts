@@ -1,12 +1,14 @@
 import type { Order, SpotConfig } from "../types";
-import { ChunkStatus, Status, SpotOrderType } from "../types";
+import { ChunkStatus, Status } from "../types";
 import { URL_QUERY_KEYS } from "../../consts";
 import { isValidWalletAddress } from "../../utils/utils";
 import { isHash, maxUint256 } from "viem";
 import moment from "moment";
 import BN from "bignumber.js";
 import { getPartner } from "@orbs/domain/lib";
-import { getSpotPartnerIdentity } from "../partner-catalog";
+import { getSpotPartnerIdentity, withSpotChainDefaults } from "../partner-catalog";
+import { getSpotOrderIsTakeProfit } from "../order-category";
+export { getSpotOrderType, parseOrderType } from "../order-category";
 import type { TwapConfig } from "../types";
 
 type OrderWithWitnessChainId = {
@@ -61,31 +63,6 @@ export const millisToDuration = (value?: number) => {
   if (minutes) arr.push(`${minutes} minutes`);
   if (seconds) arr.push(`${seconds} seconds`);
   return arr.join(" ");
-};
-
-const getSpotOrderIsTakeProfit = (order?: Order) => {
-  return (
-    BN(order?.order.witness.output.stop || "0").gte(maxUint256) ||
-    BN(order?.order.witness.output.triggerUpper || "0").gt(0)
-  );
-};
-
-export const getSpotOrderType = (order?: Order) => {
-  const isLimitPrice = BN(order?.order.witness.output.limit || "0").gt(1);
-  const isTakeProfit = getSpotOrderIsTakeProfit(order);
-  const isStopLoss =
-    BN(order?.order.witness.output.triggerLower || "0").gt(0) ||
-    (BN(order?.order.witness.output.stop || "0").lt(maxUint256) &&
-      BN(order?.order.witness.output.stop || "0").gt(0));
-  const isTWAP = (order?.metadata.expectedChunks || 1) > 1;
-  if (isTakeProfit) return SpotOrderType.TAKE_PROFIT;
-  if (isLimitPrice) {
-    if (isStopLoss) return SpotOrderType.STOP_LOSS_LIMIT;
-    if (isTWAP) return SpotOrderType.TWAP_LIMIT;
-    return SpotOrderType.LIMIT;
-  }
-  if (isStopLoss) return SpotOrderType.STOP_LOSS_MARKET;
-  return SpotOrderType.TWAP_MARKET;
 };
 
 export const getSpotOrderTriggerPricePerChunk = (order?: Order) => {
@@ -375,16 +352,6 @@ export const getMinAmountPerChunk = (order?: Order) => {
   return order?.order.witness.output.limit || "0";
 };
 
-export const parseOrderType = (type: SpotOrderType) => {
-  if (type === SpotOrderType.TAKE_PROFIT) return "Take Profit";
-  if (type === SpotOrderType.LIMIT) return "Limit";
-  if (type === SpotOrderType.STOP_LOSS_LIMIT) return "Stop Loss (Limit)";
-  if (type === SpotOrderType.TWAP_LIMIT) return "Scheduled (Limit)";
-  if (type === SpotOrderType.STOP_LOSS_MARKET) return "Stop Loss (Market)";
-  if (type === SpotOrderType.TWAP_MARKET) return "Scheduled (Market)";
-  return type;
-};
-
 export const getOrderLimitPriceRate = (
   chunkAmountFormatted: string,
   minOutAmountFormatted: string,
@@ -437,6 +404,7 @@ export function getSpotPartnerConfig(
   partnerChainId: number,
 ) {
   if (!adapterOrPartnerId || !config) return EMPTY_PARTNER;
+  config = withSpotChainDefaults(config, [partnerChainId]);
   const target = adapterOrPartnerId.toLowerCase();
   const targetId = getSpotPartnerIdentity(
     adapterOrPartnerId,
@@ -494,7 +462,7 @@ export function getSpotPartnerConfig(
     partnerId: first.partnerId,
     partnerName: first.partnerName,
     chainId: networks.size === 1 ? first.chainId : 0,
-    partner: getPartner(first.partnerId),
+    partner: { ...getPartner(first.partnerId), name: first.partnerName },
     // Older adapters identify the app, without claiming a current fee config.
     config: networks.size === 1 ? first.config : null,
   };

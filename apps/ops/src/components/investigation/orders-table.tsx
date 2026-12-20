@@ -1,5 +1,6 @@
 "use client";
 
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { useState } from "react";
 import { OrderPreviewButton } from "@orbs/ui/spot/order-preview";
 import { OperationsOrderPreview } from "./order-preview";
@@ -18,7 +19,6 @@ import { useOperationsData } from "@/components/operations/operations-view";
 import { useOrderNavigationScope } from "@/hooks/use-order-navigation-scope";
 import { VirtualTable } from "@/components/operations/virtual-table";
 import { formatOrderUsd } from "@/components/orders-overview/overview-display";
-import { compactOrderType } from "./order-presentation";
 import {
   OrderIdentityCell,
   OrderRowErrors,
@@ -30,14 +30,13 @@ import {
 } from "./order-row-parts";
 
 const COLUMN_WIDTHS = [
-  "16%",
-  "13%",
-  "12%",
-  "7%",
-  "12%",
-  "10%",
+  "19%",
+  "14%",
+  "14%",
   "11%",
+  "12%",
   "9%",
+  "11%",
   "6%",
   "48px",
 ];
@@ -100,8 +99,8 @@ export function OrdersTable({
         items={orders}
         itemKey={orderIdentity}
         rowHref={(order) => orderDetailHref(order.hash, order.source, scope)}
-        minWidth={1228}
-        columnCount={10}
+        minWidth={1152}
+        columnCount={9}
         columnWidths={COLUMN_WIDTHS}
         contextKey={`${scope.partnerId ?? "global"}:${scope.query}:${sort}`}
         header={
@@ -109,14 +108,13 @@ export function OrdersTable({
             <TableHead scope="col">
               Order{showApp ? " · trading app" : ""}
             </TableHead>
-            <TableHead scope="col">Current outcome</TableHead>
+            <TableHead scope="col">Outcome · type</TableHead>
             <TableHead scope="col">Network</TableHead>
-            <TableHead scope="col">Order type</TableHead>
-            {sortHeader("Placed value (USD)", "value-desc", "value-asc")}
+            {sortHeader("Value (USD)", "value-desc", "value-asc")}
             <TableHead scope="col" className="text-left">
               Trade progress
             </TableHead>
-            {sortHeader("Execution errors", "errors-desc", "errors-asc")}
+            {sortHeader("Errors", "errors-desc", "errors-asc")}
             <TableHead scope="col">Deadline</TableHead>
             {sortHeader("Placed", "newest", "oldest")}
             <TableHead scope="col">
@@ -136,17 +134,20 @@ export function OrdersTable({
                   scope={scope}
                 />
               </TableCell>
-              <TableCell className="min-w-56 max-w-72 whitespace-normal">
+              <TableCell className="whitespace-normal">
                 <OrderRowStatus order={order} href={href} compact />
+                <div
+                  className="mt-1 break-words text-xs leading-snug text-muted-foreground"
+                  title={order.metadata.orderType}
+                >
+                  {getSpotOrderCategory(order) || "—"}
+                </div>
               </TableCell>
               <TableCell>
                 <OrderRowNetwork order={order} />
               </TableCell>
-              <TableCell className="text-xs" title={order.metadata.orderType}>
-                {compactOrderType(order.metadata.orderType)}
-              </TableCell>
               <TableCell
-                className="text-left"
+                className="whitespace-normal break-words font-medium tabular-nums"
                 title={
                   usd === undefined
                     ? "Placed value unavailable"

@@ -193,6 +193,8 @@ export function explainOrderReason(
 
 export function getOrderTypeExplanation(type: SpotOrderType) {
   const explanations: Record<SpotOrderType, string> = {
+    [SpotOrderType.SWAP]: "Trades at your minimum price or better within a three-minute window.",
+    [SpotOrderType.MARKET]: "Trades at the available market price.",
     [SpotOrderType.LIMIT]:
       "Trades when your minimum price can be met, before the expiry time.",
     [SpotOrderType.STOP_LOSS_LIMIT]:

@@ -9,8 +9,6 @@ import {
   OVERVIEW_STATUSES,
   type OverviewOrderStatus,
 } from "@orbs/domain/twap/utils/orders-overview";
-import { usePartner } from "@orbs/domain/hooks/use-partner";
-import { Avatar, AvatarFallback, AvatarImage } from "@orbs/ui/controls/avatar";
 import { NetworkIcon } from "@orbs/ui/controls/network";
 import {
   Select,
@@ -69,15 +67,8 @@ const valueLabel = (row: TradingAppRow) =>
   row.pricedOrders ? formatOrderUsd(row.totalUsd) : "Not reported";
 
 function RowIdentity({ row }: { row: TradingAppRow }) {
-  const partner = usePartner(row.partnerId);
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <Avatar aria-hidden className="size-6 shrink-0">
-        <AvatarImage src={partner?.logo} alt="" />
-        <AvatarFallback className="text-[9px]">
-          {row.partnerName.slice(0, 2)}
-        </AvatarFallback>
-      </Avatar>
       <span className="min-w-0">
         <span className="block break-words font-medium">{row.partnerName}</span>
         {row.chainId !== undefined && (

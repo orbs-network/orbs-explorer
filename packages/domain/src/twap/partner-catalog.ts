@@ -1,4 +1,4 @@
-import { PARTNERS } from "../partners";
+import { partnerOverride } from "../partners";
 import type { SpotConfig, SpotPartnerAdapter } from "./types";
 
 export type SpotPartnerIdentity = Pick<
@@ -11,13 +11,6 @@ export interface SpotPartnerCatalogEntry extends SpotPartnerAdapter {
 }
 
 const addressPattern = /^0x[a-fA-F0-9]{40}$/;
-const partnerAliases = new Map(
-  PARTNERS.flatMap((partner) =>
-    [partner.id, partner.name, ...partner.identifiers].map(
-      (alias) => [alias.toLowerCase(), partner] as const,
-    ),
-  ),
-);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -28,17 +21,15 @@ export function getSpotPartnerIdentity(
 ): SpotPartnerIdentity {
   const name = value.trim().replace(/-old-\d+$/i, "");
   const normalized = name.toLowerCase();
-  const registered = partnerAliases.get(normalized);
-  if (registered)
-    return { partnerId: registered.id, partnerName: registered.name };
-  const displayName = name.charAt(0).toUpperCase() + name.slice(1);
+  const registered = partnerOverride(normalized);
+  if (registered) return { partnerId: registered.id, partnerName: value };
   for (const chain of Object.values(config ?? {})) {
     const customId = Object.keys(chain.dex ?? {}).find(
       (id) => id.toLowerCase() === normalized,
     );
-    if (customId) return { partnerId: customId, partnerName: displayName };
+    if (customId) return { partnerId: customId, partnerName: value };
   }
-  return { partnerId: normalized, partnerName: displayName };
+  return { partnerId: normalized, partnerName: value };
 }
 
 /** Validate the public status catalog rather than accepting arbitrary JSON as data. */
@@ -114,6 +105,23 @@ export function parseSpotConfig(value: unknown): SpotConfig {
         : { ...chain, dex: { ...sharedDexes, ...chain.dex } },
     ]),
   );
+}
+
+/** Apply wildcard adapters when an order or route introduces an unlisted network. */
+export function withSpotChainDefaults(
+  config: SpotConfig,
+  chainIds: Iterable<number | undefined>,
+): SpotConfig {
+  const dex = config["*"]?.dex;
+  if (!dex) return config;
+  let result = config;
+  for (const id of chainIds) {
+    if (id === undefined || !Number.isSafeInteger(id) || id <= 0 || result[id])
+      continue;
+    if (result === config) result = { ...config };
+    result[id] = { dex };
+  }
+  return result;
 }
 
 /** Add historical identities without fabricating protocol adapter configurations. */

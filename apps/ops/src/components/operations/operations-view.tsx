@@ -1,5 +1,7 @@
 "use client";
+import { HistoryWait } from "@/components/history-wait";
 
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { createContext, use, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { Page } from "@/components/page";
@@ -99,7 +101,10 @@ export function OperationsView({
       {children}
     </OperationsDataProvider>
   ) : viewData.isLoading ? (
-    <AnalyticsSkeleton label={`Loading ${title.toLowerCase()}`} />
+    <>
+      <HistoryWait />
+      <AnalyticsSkeleton label={`Loading ${title.toLowerCase()}`} />
+    </>
   ) : viewData.isError ? (
     <div role="alert" className="rounded-xl bg-destructive/10 p-6">
       <h2 className="font-semibold">{title} is unavailable</h2>
@@ -135,7 +140,6 @@ export function OperationsView({
             {dataContext === "orders" && data.updatedAt > 0 && (
               <SnapshotFreshness
                 updatedAt={data.updatedAt}
-                refreshing={viewData.isRefreshing}
                 failed={viewData.isRefreshError}
               />
             )}
@@ -165,10 +169,7 @@ export function OperationsView({
                 disabled={viewData.isRefreshing}
                 onClick={viewData.refresh}
               >
-                <RefreshCw
-                  aria-hidden
-                  className={`size-4 ${viewData.isRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
-                />
+                <RefreshCw aria-hidden className="size-4" />
               </Button>
             )}
           </div>
@@ -189,8 +190,7 @@ export function OperationsView({
                 ? [
                     ...new Set(
                       data.orders.map(
-                        (order) =>
-                          order.metadata.orderType?.trim() || "unreported",
+                        (order) => getSpotOrderCategory(order) || "unreported",
                       ),
                     ),
                   ].sort()

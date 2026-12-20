@@ -1,25 +1,23 @@
-import { cookies, headers } from "next/headers";
+import { cache } from "react";
+import { staffLoginHref } from "./login-path";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import { staffLoginHref } from "./login-path";
 import { readPortalSession, readSessionToken, SESSION_COOKIE } from "./session";
-import { getAuthBypassUser } from "./auth-bypass";
 
-export async function getPortalUser() {
-  return readPortalSession((await cookies()).get(SESSION_COOKIE)?.value);
-}
+export const getPortalUser = cache(async () =>
+  readPortalSession((await cookies()).get(SESSION_COOKIE)?.value),
+);
+
 export async function requirePortalUser() {
   const user = await getPortalUser();
   if (!user) redirect(staffLoginHref("/partner-portal"));
   return user;
 }
 
-export async function getStaffUser() {
-  const bypassUser = getAuthBypassUser((await headers()).get("host"));
-  if (bypassUser) return bypassUser;
-  const store = await cookies();
-  return readSessionToken(store.get(SESSION_COOKIE)?.value);
-}
+export const getStaffUser = cache(async () =>
+  readSessionToken((await cookies()).get(SESSION_COOKIE)?.value),
+);
 
 export async function requireStaffUser() {
   const user = await getStaffUser();
@@ -37,5 +35,7 @@ export async function authorizeApi(): Promise<NextResponse | null> {
 }
 
 export function isSameOrigin(request: Request): boolean {
-  return request.headers.get("origin") === new URL(request.url).origin;
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  return request.headers.get("origin") === url.protocol + "//" + host;
 }

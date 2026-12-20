@@ -11,8 +11,6 @@ import {
   DollarSign,
   ChevronRight,
 } from "lucide-react";
-import { usePartner } from "@orbs/domain/hooks/use-partner";
-import { Avatar, AvatarFallback, AvatarImage } from "@orbs/ui/controls/avatar";
 import { Amount } from "@orbs/ui/controls/amount";
 import { StatusSwapsModal } from "./StatusSwapsModal";
 
@@ -73,7 +71,6 @@ export function LHPartnerStatsCard({
 }) {
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [failedModalOpen, setFailedModalOpen] = useState(false);
-  const partner = usePartner(stats.partnerId);
 
   const successSwaps = useMemo(
     () =>
@@ -102,14 +99,6 @@ export function LHPartnerStatsCard({
       >
         <CardHeader className="pb-2 pt-5 px-5">
           <div className="flex items-center gap-3">
-            {partner && (
-              <Avatar className="h-10 w-10 shrink-0 border border-border">
-                <AvatarImage src={partner.logo} alt={stats.partnerName} />
-                <AvatarFallback className="text-sm bg-muted">
-                  {stats.partnerName.slice(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            )}
             <div className="min-w-0">
               <h3 className="text-lg font-semibold tracking-tight text-foreground">
                 {stats.partnerName}

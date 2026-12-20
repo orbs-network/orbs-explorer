@@ -1,14 +1,21 @@
 "use client";
 
-import { useMemo } from "react";
+import { ConfiguredFee } from "@/components/partners/configured-fee";
+import { useMemo, type ReactNode } from "react";
 import { EventListSkeleton } from "@/components/loading-skeletons";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { PartnerVersionsCard } from "./partner-versions-card";
+import { PartnerSummary } from "./partner-summary";
 import { ChevronRight } from "lucide-react";
 import { groupOverviewOrders } from "@orbs/domain/twap/utils/orders-overview";
 import { useOperationsData } from "@/components/operations/operations-view";
 import { EmptyState, Panel } from "@/components/operations/primitives";
-import { formatOrderUsd } from "@/components/orders-overview/overview-display";
+import { ExportOrders } from "@/components/orders-overview/export-orders";
+import {
+  formatOrderDate,
+  formatOrderUsd,
+} from "@/components/orders-overview/overview-display";
 import { buildOrderDiagnostics } from "@/lib/order-diagnostics";
 import { buildActiveOrderAttention } from "@/lib/attention-queue";
 import { useOperationalScope } from "@/hooks/use-operational-scope";
@@ -17,10 +24,19 @@ import {
   partnerOrdersHref,
   partnerOrdersTabHref,
 } from "@/lib/partner-navigation";
+import { PartnerConfigAddresses } from "./partner-config-addresses";
 import { PartnerNetworks } from "./partner-networks";
 import { PartnerActivity } from "./partner-activity";
 
-export function PartnerOverview({ partnerId }: { partnerId: string }) {
+export function PartnerOverview({
+  partnerId,
+  website,
+  children,
+}: {
+  partnerId: string;
+  website?: string;
+  children: ReactNode;
+}) {
   const reporting = useOperationsData();
   const { orders, updatedAt } = reporting;
   const operational = useOperationalScope(reporting, reporting.scope);
@@ -43,27 +59,92 @@ export function PartnerOverview({ partnerId }: { partnerId: string }) {
     0,
   );
 
+  const activeNetworks = reporting.networkActivity.filter(
+    (network) => network.chainId > 0 && network.orders.length,
+  ).length;
+  const unattributedOrders =
+    reporting.networkActivity.find((network) => network.chainId === 0)?.orders
+      .length ?? 0;
+  const lastPlaced = useMemo(
+    () =>
+      orders.reduce<number | undefined>((latest, order) => {
+        const placed = Date.parse(order.timestamp);
+        return Number.isFinite(placed) && placed > 0
+          ? Math.max(latest ?? 0, placed)
+          : latest;
+      }, undefined),
+    [orders],
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
-        <Link
-          href={partnerOrdersHref(partnerId, search)}
-          prefetch={false}
-          className="rounded font-medium text-foreground hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {orders.length.toLocaleString()} orders in this view
-        </Link>
-        <span
-          title={`${data.diagnostics.pricedOrders}/${orders.length} orders report USD. Placed sizes, not executed volume.`}
-        >
-          Placed value{" "}
-          <strong className="font-medium text-foreground">
-            {data.diagnostics.pricedOrders || !orders.length
-              ? formatOrderUsd(placedValue)
-              : "—"}
-          </strong>
-        </span>
-      </div>
+      <PartnerSummary
+        title="Spot orders"
+        website={website}
+        action={<ExportOrders orders={orders} snapshotAt={updatedAt} />}
+        aside={
+          <PartnerVersionsCard
+            partnerId={partnerId}
+            config={reporting.config}
+            loading={reporting.isCatalogLoading}
+          />
+        }
+      >
+        <ConfiguredFee
+          summary
+          partnerId={partnerId}
+          chainIds={reporting.scope.chainIds}
+          product="spot"
+        />
+        <dl className="grid grid-cols-3 gap-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Orders</dt>
+            <dd>
+              <Link
+                href={partnerOrdersHref(partnerId, search)}
+                prefetch={false}
+                aria-label={`View ${orders.length} orders`}
+                className="inline-flex items-center gap-1 rounded-sm text-xl font-semibold tabular-nums hover:text-link focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {orders.length.toLocaleString()}
+                <ChevronRight
+                  aria-hidden
+                  className="size-3.5 text-muted-foreground"
+                />
+              </Link>
+            </dd>
+          </div>
+          <div
+            title={`${data.diagnostics.pricedOrders}/${orders.length} orders report USD`}
+          >
+            <dt className="text-xs text-muted-foreground">Placed value</dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {data.diagnostics.pricedOrders || !orders.length
+                ? formatOrderUsd(placedValue)
+                : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">
+              Networks with orders
+            </dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {activeNetworks}
+            </dd>
+          </div>
+        </dl>
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <p>
+            {lastPlaced
+              ? `Last order ${formatOrderDate(lastPlaced)}`
+              : "No orders placed in this view"}
+          </p>
+          {unattributedOrders > 0 && (
+            <p>{unattributedOrders} orders without a reported network</p>
+          )}
+        </div>
+      </PartnerSummary>
+      {children}
       {!orders.length ? (
         <EmptyState description="No orders were placed in the selected period and networks. Inactivity alone does not indicate an execution issue." />
       ) : null}
@@ -146,6 +227,11 @@ export function PartnerOverview({ partnerId }: { partnerId: string }) {
       </Panel>
       <PartnerActivity />
       <PartnerNetworks partnerId={partnerId} />
+      <PartnerConfigAddresses
+        partnerId={partnerId}
+        config={reporting.config}
+        loading={reporting.isCatalogLoading}
+      />
     </div>
   );
 }

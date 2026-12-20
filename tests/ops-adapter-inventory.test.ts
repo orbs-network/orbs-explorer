@@ -63,9 +63,7 @@ test("one registry table unions current, historical, and observed adapters witho
     "retain the first full configured spelling",
   );
   assert.equal(registered.comparison, "current");
-  assert.deepEqual(registered.partners, [
-    { id: "quickswap", name: "Quickswap" },
-  ]);
+  assert.deepEqual(registered.partners, [{ id: "quickswap", name: "quick" }]);
   assert.deepEqual(registered.orders, [first, second]);
   assert.equal(
     registered.orders[0],
@@ -75,7 +73,7 @@ test("one registry table unions current, historical, and observed adapters witho
   const historical = rows.find((row) => row.key === `137:${legacy}`)!;
   assert.equal(historical.comparison, "catalog");
   assert.deepEqual(historical.partners, [
-    { id: "quickswap", name: "Quickswap" },
+    { id: "quickswap", name: "QuickSwap (old)" },
   ]);
   assert.deepEqual(historical.orders, [old]);
   const configuredOnly = rows.find((row) => row.key === `8453:${unused}`)!;
@@ -110,7 +108,7 @@ test("invalid and zero configured addresses remain visible even without matching
   const malformed = rows.find((row) => row.address === "broken")!;
   assert.equal(malformed.comparison, "invalid");
   assert.equal(malformed.format, "invalid");
-  assert.deepEqual(malformed.partners, [{ id: "broken", name: "Broken" }]);
+  assert.deepEqual(malformed.partners, [{ id: "broken", name: "broken" }]);
 });
 
 test("missing configuration preserves all observed records without inventing unknown matches", () => {

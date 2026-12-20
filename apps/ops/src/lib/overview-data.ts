@@ -1,4 +1,5 @@
-import { PARTNERS } from "@orbs/domain/partners";
+import { withSpotChainDefaults } from "@orbs/domain/twap/partner-catalog";
+import { canonicalPartnerId as canonicalId } from "@orbs/domain/partners";
 import type { ListOrder, SpotConfig } from "@orbs/domain/twap/types";
 import { getTwapOrderChainId } from "@orbs/domain/twap/utils";
 import {
@@ -17,15 +18,6 @@ import {
 } from "@orbs/domain/utils/utils";
 import type { ActivityExpectationPartner } from "./overview-monitoring";
 
-const partnerAliases = new Map(
-  PARTNERS.flatMap((partner) =>
-    [partner.id, ...partner.identifiers].map(
-      (alias) => [alias.toLowerCase(), partner] as const,
-    ),
-  ),
-);
-const canonicalId = (id: string) =>
-  partnerAliases.get(id.toLowerCase())?.id ?? id;
 const adapterAddress = (order: ListOrder): string =>
   typeof order.exchangeAdapter === "string" && order.exchangeAdapter.trim()
     ? order.exchangeAdapter
@@ -46,12 +38,14 @@ export function buildSpotOverview({
   chainIds?: string[];
   partnerIds?: string[];
 }) {
+  if (config)
+    config = withSpotChainDefaults(config, [
+      ...chainIds.map(Number),
+      ...allOrders.map(getTwapOrderChainId),
+    ]);
   const pairs = getPartnerChainPairs(config).map((pair) => ({
     ...pair,
     partnerId: canonicalId(pair.partnerId),
-    partnerName:
-      partnerAliases.get(pair.partnerId.toLowerCase())?.name ??
-      pair.partnerName,
   }));
   const byAdapter = new Map<string, (typeof pairs)[number] | null>();
   for (const pair of pairs) {
@@ -78,12 +72,7 @@ export function buildSpotOverview({
   const partnerId = (order: ListOrder) =>
     resolvePartner(order)?.partnerId ??
     `adapter-${adapterAddress(order).toLowerCase()}`;
-  const catalog = new Map<string, { value: string; label: string }>(
-    PARTNERS.map((partner) => [
-      partner.id,
-      { value: partner.id, label: partner.name },
-    ]),
-  );
+  const catalog = new Map<string, { value: string; label: string }>();
   const partnerNetworks = new Map<string, Set<number>>();
   const observedUnknownPartners = new Set<string>();
   const networkIds = new Set<number>();
@@ -95,10 +84,11 @@ export function buildSpotOverview({
     networkIds.add(chainId);
   };
   for (const pair of pairs) {
-    catalog.set(pair.partnerId, {
-      value: pair.partnerId,
-      label: pair.partnerName,
-    });
+    if (!catalog.has(pair.partnerId))
+      catalog.set(pair.partnerId, {
+        value: pair.partnerId,
+        label: pair.partnerName,
+      });
     addNetwork(pair.partnerId, pair.chainId);
   }
   // Historical partners and networks stay visible even when this period has no orders.
@@ -113,8 +103,8 @@ export function buildSpotOverview({
         label:
           resolvePartner(order)?.partnerName ??
           (address
-            ? `Unidentified app (${address.slice(0, 6)}…${address.slice(-4)})`
-            : "Unidentified app (address not provided)"),
+            ? `${address.slice(0, 6)}…${address.slice(-4)}`
+            : "Address not provided"),
       });
     addNetwork(id, chainId);
     const placed = Date.parse(order.timestamp);
@@ -241,6 +231,7 @@ export function buildSpotOverview({
         a.chainName.localeCompare(b.chainName),
     );
   return {
+    config,
     orders,
     selectedPartnerIds: [...selectedPartners],
     lastOrderByPartner,

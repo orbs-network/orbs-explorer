@@ -15,7 +15,7 @@ const DEFAULT_BACKEND_URL =
 export const PERPETUAL_HUB_DEPLOYMENTS: PerpetualHubDeployment[] = [
   {
     partnerId: "playground",
-    partnerName: "Perpetual Hub",
+    partnerName: "playground",
     chainId: 42161,
     chainName: "Arbitrum",
     backendUrl: DEFAULT_BACKEND_URL,
@@ -23,7 +23,7 @@ export const PERPETUAL_HUB_DEPLOYMENTS: PerpetualHubDeployment[] = [
   },
   {
     partnerId: "thena",
-    partnerName: "THENA",
+    partnerName: "thena",
     chainId: 42161,
     chainName: "Arbitrum",
     backendUrl: DEFAULT_BACKEND_URL,
@@ -31,7 +31,7 @@ export const PERPETUAL_HUB_DEPLOYMENTS: PerpetualHubDeployment[] = [
   },
   {
     partnerId: "quickswap",
-    partnerName: "QuickSwap",
+    partnerName: "quickswap",
     chainId: 137,
     chainName: "Polygon",
     backendUrl: "https://perpsapi.pol.orbs.network",
@@ -40,10 +40,8 @@ export const PERPETUAL_HUB_DEPLOYMENTS: PerpetualHubDeployment[] = [
 ];
 
 export const PERPETUAL_HUB_PARTNER_OPTIONS = [
-  { label: "Perpetual Hub", value: "playground" },
-  { label: "THENA", value: "thena" },
-  { label: "QuickSwap", value: "quickswap" },
-];
+  ...new Set(PERPETUAL_HUB_DEPLOYMENTS.map((deployment) => deployment.partnerId)),
+].map((key) => ({ label: key, value: key }));
 
 export const PERPETUAL_HUB_CHAIN_OPTIONS = [
   { label: "Arbitrum", value: "42161" },

@@ -1,4 +1,5 @@
 "use client";
+import { HistoryWait } from "@/components/history-wait";
 
 import dynamic from "next/dynamic";
 import { RefreshCw } from "lucide-react";
@@ -40,7 +41,6 @@ export default function ChartsPage() {
             {overview.updatedAt > 0 && (
               <SnapshotFreshness
                 updatedAt={overview.updatedAt}
-                refreshing={overview.isRefreshing}
                 failed={overview.isRefreshError}
               />
             )}
@@ -63,10 +63,7 @@ export default function ChartsPage() {
               onClick={overview.refresh}
               disabled={overview.isRefreshing}
             >
-              <RefreshCw
-                aria-hidden
-                className={`size-4 ${overview.isRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
-              />
+              <RefreshCw aria-hidden className="size-4" />
             </Button>
           </div>
         </header>
@@ -86,7 +83,10 @@ export default function ChartsPage() {
           </p>
         ))}
         {overview.isLoading ? (
-          <AnalyticsSkeleton label="Loading order activity" />
+          <>
+            <HistoryWait />
+            <AnalyticsSkeleton label="Loading order activity" />
+          </>
         ) : overview.isError ? (
           <div role="alert" className="rounded-xl bg-destructive/10 p-6">
             <h2 className="font-semibold">Activity is unavailable</h2>

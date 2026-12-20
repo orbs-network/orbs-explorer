@@ -15,8 +15,10 @@ import {
   InlineSkeleton,
   OrderDetailSkeleton,
   OverviewSkeleton,
+  ProductActivitySkeleton,
   PartnerOverviewSkeleton,
   TableSkeleton,
+  TradingAppsSkeleton,
 } from "../apps/ops/src/components/loading-skeletons";
 
 Object.assign(globalThis, { React });
@@ -31,8 +33,11 @@ test("content skeletons announce one busy state and hide visual placeholders fro
     EventListSkeleton,
     OrderDetailSkeleton,
     OverviewSkeleton,
+    () => createElement(ProductActivitySkeleton, { hub: true }),
+    () => createElement(ProductActivitySkeleton, { hub: false }),
     PartnerOverviewSkeleton,
     TableSkeleton,
+    TradingAppsSkeleton,
   ]) {
     const markup = renderToStaticMarkup(createElement(Component));
     assert.equal((markup.match(/role="status"/g) ?? []).length, 1);

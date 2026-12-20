@@ -1,15 +1,10 @@
 "use client";
 
+import { csvDate } from "@/lib/csv-date";
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { useSearchParams } from "next/navigation";
 import type { ListOrder, Order } from "@orbs/domain/twap/types";
-import { Download } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@orbs/ui/controls/select";
+import { ExportMenu } from "./export-menu";
 import { getTwapOrderChainId } from "@orbs/domain/twap/utils";
 
 function download(content: string, type: string, extension: string) {
@@ -86,7 +81,12 @@ function OrdersExport({
       "Original reported placed order value, not executed volume",
   });
   const csv = () => {
-    const meta = metadata();
+    const raw = metadata();
+    const meta = {
+      ...raw,
+      exported_utc: csvDate(raw.exported_utc),
+      snapshot_utc: csvDate(raw.snapshot_utc),
+    };
     const fields = [
       ...Object.keys(meta),
       "hash",
@@ -121,12 +121,12 @@ function OrdersExport({
         order.source,
         getTwapOrderChainId(order),
         order.exchangeAdapter,
-        order.timestamp,
+        csvDate(order.timestamp),
         order.order.witness.deadline,
         order.inputToken,
         order.outputToken,
         order.totalUSDAmount,
-        m.orderType,
+        getSpotOrderCategory(order),
         m.status,
         m.displayOnlyStatus,
         m.description,
@@ -137,7 +137,7 @@ function OrdersExport({
         c?.total,
         c?.lastChunkStatus,
         c?.lastChunkDescription,
-        c?.lastChunkDueTime,
+        csvDate(c?.lastChunkDueTime),
         m.displayOnlyPriceCheckPercentage,
       ];
     });
@@ -148,10 +148,10 @@ function OrdersExport({
     );
   };
   return (
-    <Select
-      value=""
+    <ExportMenu
+      label="Export"
       disabled={!orders.length}
-      onValueChange={(format) => {
+      onExport={(format) => {
         if (format === "csv") csv();
         else if (format === "json")
           download(
@@ -160,17 +160,6 @@ function OrdersExport({
             "json",
           );
       }}
-    >
-      <SelectTrigger className="h-9 w-auto" aria-label="Export">
-        <span className="inline-flex! items-center gap-2">
-          <Download aria-hidden className="size-3.5 shrink-0" />
-          <SelectValue placeholder="Export" />
-        </span>
-      </SelectTrigger>
-      <SelectContent align="end">
-        <SelectItem value="csv">Download CSV</SelectItem>
-        <SelectItem value="json">Download JSON</SelectItem>
-      </SelectContent>
-    </Select>
+    />
   );
 }

@@ -1,3 +1,4 @@
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import type { ListOrder } from "@orbs/domain/twap/types";
 import {
   getOrderValueUsd,
@@ -99,7 +100,7 @@ export function buildOrderDiagnostics(orders: ListOrder[], snapshot: number) {
         else if (deadline <= snapshot + 86_400_000) expiring++;
       }
     }
-    const label = order.metadata.orderType?.trim() || "Type not provided";
+    const label = getSpotOrderCategory(order) || "Type not provided";
     const type = types.get(label) ?? { label, orders: [], value: 0 };
     type.orders.push(order);
     type.value += getOrderValueUsd(order);

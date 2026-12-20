@@ -4,6 +4,12 @@ export const miniapps = {
     home: "/spot",
     description: "Explore orders, trading activity, and execution outcomes.",
   },
+  perps: {
+    name: "Perps",
+    home: "/perps",
+    description:
+      "Monitor open positions, exposure, and equity by partner and chain.",
+  },
   "partner-portal": {
     name: "Partner Portal",
     home: "/partner-portal",

@@ -23,15 +23,15 @@ export function MiniappSwitcher({ active }: { active: MiniappId }) {
     >
       <SelectTrigger
         aria-label={`Switch miniapp, current app: ${miniapps[active].name}`}
-        className="w-fit gap-2 px-2.5 sm:min-w-40"
+        className="h-8 w-fit gap-1.5 rounded-lg border-border/60 bg-control-background px-2 text-xs font-medium shadow-none hover:bg-control-hover sm:gap-2 sm:px-2.5 sm:text-sm"
       >
         <LayoutGrid
           aria-hidden
-          className="size-4 shrink-0 text-muted-foreground"
+          className="hidden size-3.5 shrink-0 text-link sm:block"
         />
         <SelectValue />
       </SelectTrigger>
-      <SelectContent align="end" sideOffset={4} className="min-w-40">
+      <SelectContent align="start" sideOffset={4} className="min-w-40">
         {Object.entries(miniapps).map(([id, app]) => (
           <SelectItem
             key={id}

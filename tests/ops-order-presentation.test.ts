@@ -6,6 +6,8 @@ import type {
   OrderChunk,
 } from "../packages/domain/src/twap/types";
 import {
+  chunkOutputShortfall,
+  failedOutputComparison,
   latestOrderError,
   orderListMessage,
   reportedScheduleValue,
@@ -13,7 +15,6 @@ import {
   sortedOrderChunks,
   tokenUnits,
   orderRowStatus,
-  compactOrderType,
   compactOrderNetwork,
   relativeOrderTime,
   compactTokenAmount,
@@ -23,6 +24,55 @@ import {
   orderSummaryHeading,
   parseOutputShortfall,
 } from "../apps/ops/src/components/investigation/order-presentation";
+
+test("failed chunks recover revert amounts behind a generic description", () => {
+  const chunk = {
+    description: "Execution reverted",
+    extraTitle: "InsufficientPostSwapBalance(90,100,5,105)",
+  } as OrderChunk;
+  assert.equal(chunkOutputShortfall(chunk)?.availableAfterFees, "85");
+});
+
+test("failed chunks compare the recorded quote in matching output units", () => {
+  const order = {
+    order: {
+      witness: { output: { token: "0xabc", limit: "9007199254740993" } },
+    },
+  } as Order;
+  const chunk = {
+    outToken: "0xABC",
+    solverReportedOutput: { outputAmount: "9007199254740992" },
+  } as OrderChunk;
+  assert.equal(failedOutputComparison(chunk, order).difference, "1");
+  assert.equal(
+    failedOutputComparison({ ...chunk, outToken: "0xdef" }, order).difference,
+    undefined,
+  );
+  assert.equal(
+    failedOutputComparison({} as OrderChunk, order).difference,
+    undefined,
+  );
+  const check = failedOutputComparison(
+    {
+      ...chunk,
+      description:
+        "Price can't meet condition: expected 0.00, got 0.00 (99 vs. 102)",
+    },
+    order,
+  );
+  assert.equal(check.difference, "3");
+  assert.equal(check.outputLabel, "Quoted output");
+  const rounded = failedOutputComparison(
+    {
+      ...chunk,
+      description:
+        "Deadline reached, last state: Price can't meet condition: expected 13.51, got 11.9",
+    },
+    order,
+  );
+  assert.equal(rounded.decimalAmounts, true);
+  assert.equal(rounded.difference, "1.61");
+});
 
 test("output shortfalls separate the user minimum, available net output, and fee-inclusive deficit without precision loss", () => {
   const message =
@@ -395,16 +445,7 @@ test("active row status keeps attempt failures in the errors column and retains 
   );
 });
 
-test("compact type and network labels retain exact full-name context without inventing catalog entries", () => {
-  assert.equal(
-    compactOrderType("TWAP Take Profit Order"),
-    "TWAP · take profit",
-  );
-  assert.equal(compactOrderType("TWAP_STOP_LOSS_ORDER"), "TWAP · stop loss");
-  assert.equal(compactOrderType("TWAP TP"), "TWAP · take profit");
-  assert.equal(compactOrderType("Limit Order"), "Limit");
-  assert.equal(compactOrderType("Custom order"), "Custom order");
-  assert.equal(compactOrderType(undefined), "—");
+test("compact network labels retain exact full-name context without inventing catalog entries", () => {
   assert.equal(compactOrderNetwork(42161).label, "Arbitrum One");
   assert.match(compactOrderNetwork(42161).title, /Arbitrum One.*42161/);
   assert.equal(compactOrderNetwork(4663).label, "Robinhood Chain");

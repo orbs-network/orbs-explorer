@@ -58,6 +58,26 @@ function report(
   });
 }
 
+test("opened counts use placement time across all current outcomes", () => {
+  const input = [
+    "pending",
+    "completed",
+    "cancelled",
+    "expired",
+    "failed",
+    "partially_completed",
+  ].map((status, index) => {
+    const record = order(index);
+    record.metadata.status = status as typeof record.metadata.status;
+    return record;
+  });
+  const older = order(8);
+  older.metadata.status = input[0].metadata.status;
+  const result = report([...input, older]);
+  assert.equal(result.current.orders, 6);
+  assert.equal(result.previous?.orders, 1);
+});
+
 test("equal rolling placement comparisons have no shared boundary, future orders or undated records", () => {
   const input = [
     order(0),
@@ -181,4 +201,70 @@ test("aggregated exports retain scope, definitions, missing values, exact outcom
   assert.match(csv, /'\=HYPERLINK/);
   assert.equal(csv.split("\r\n").length, 2);
   assert.equal(placementComparisonCsv({ ...result, rows: [] }), "");
+});
+
+test("All partners CSV omits separate Spot timestamps and internal columns", () => {
+  const csv = placementComparisonCsv({
+    metadata: { view: "All partners", table_search: "demo", period: "7" },
+    rows: [
+      {
+        trading_app_id: "demo",
+        trading_app: "Demo, Inc.",
+        activity_status: "Active",
+        active_products: 1,
+        total_products: 1,
+        last_spot_order_utc: "2026-12-15T13:46:11.670Z",
+        last_spot_swap_utc: null,
+        last_activity_utc: "2026-12-15T13:46:11.670Z",
+      },
+    ],
+  });
+  assert.equal(
+    csv,
+    '"period","trading_app","last_activity_utc"\r\n' +
+      '"7 days","Demo, Inc.","2026-12-15 13:46:11"',
+  );
+});
+
+test("CSV formats all product timestamps in UTC without changing the source report", () => {
+  const stamp = "2026-12-15T15:46:11.670+02:00";
+  const report = {
+    metadata: { snapshot_utc: stamp },
+    rows: [
+      {
+        trading_app: stamp,
+        last_activity_by_product_utc:
+          "Spot orders — " + stamp + " | Liquidity Hub — 2026-12-14T04:12:03Z",
+      },
+    ],
+  };
+  assert.equal(
+    placementComparisonCsv(report).split("\r\n")[1],
+    '"2026-12-15 13:46:11","' +
+      stamp +
+      '","Spot orders — 2026-12-15 13:46:11 | Liquidity Hub — 2026-12-14 04:12:03"',
+  );
+  assert.equal(report.metadata.snapshot_utc, stamp);
+});
+
+test("Spot CSV places Liquidity Hub rates last and preserves raw periods", () => {
+  const report = {
+    metadata: { period: "1" },
+    rows: [
+      {
+        liquidity_hub_user_surplus_pct: 80,
+        liquidity_hub_fixed_fee_bps: 0,
+        liquidity_hub_partner_surplus_pct: 20,
+        networks: "Polygon",
+      },
+    ],
+  };
+  assert.equal(
+    placementComparisonCsv(report),
+    '"period","networks","liquidity_hub_fixed_fee_bps","liquidity_hub_partner_surplus_pct","liquidity_hub_user_surplus_pct"\r\n' +
+      '"1 day","Polygon","0","20","80"',
+  );
+  assert.equal(report.metadata.period, "1");
+  report.metadata.period = "all";
+  assert.match(placementComparisonCsv(report), /"all","Polygon"/);
 });

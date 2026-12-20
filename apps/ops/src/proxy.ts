@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthBypassUser } from "./lib/auth-bypass";
 import { isPortalPath, staffLoginHref } from "./lib/login-path";
 import {
   readPortalSession,
@@ -19,14 +18,6 @@ export async function proxy(request: NextRequest) {
       pathname === "/api/run-telegram-alerts")
   )
     return telegramAlertsDisabledResponse();
-  const bypassUser = getAuthBypassUser(request.headers.get("host"));
-  if (
-    bypassUser &&
-    pathname === "/login" &&
-    !isPortalPath(request.nextUrl.searchParams.get("returnTo"))
-  ) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
   if (
     pathname === "/login" ||
     pathname === "/api/auth/session" ||
@@ -39,7 +30,7 @@ export async function proxy(request: NextRequest) {
   const user =
     portal || pathname.startsWith("/api/portal-admin/")
       ? await readPortalSession(token)
-      : bypassUser || (await readSessionToken(token));
+      : await readSessionToken(token);
   if (!user) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
@@ -50,9 +41,7 @@ export async function proxy(request: NextRequest) {
         },
       );
     }
-    const login = portal
-      ? staffLoginHref(pathname + request.nextUrl.search)
-      : "/login";
+    const login = staffLoginHref(pathname + request.nextUrl.search);
     const response = NextResponse.redirect(new URL(login, request.url));
     response.headers.set("Cache-Control", "private, no-store");
     return response;

@@ -4,7 +4,7 @@ import { TableRow, TableHead, TableCell } from "@orbs/ui/controls/table";
 
 import { useId, useMemo, useState } from "react";
 import { ChevronRight, Copy, Search, X } from "lucide-react";
-import { getChainName, getPartner } from "@orbs/domain/utils/utils";
+import { getChainName } from "@orbs/domain/utils/utils";
 import { useCopy } from "@orbs/domain/hooks/use-copy";
 import { Button } from "@orbs/ui/controls/button";
 import { Input } from "@orbs/ui/controls/input";
@@ -250,7 +250,7 @@ function AdapterAddresses() {
                         key={partner.id}
                         id={partner.id}
                         variant="compact"
-                        data={{ ...getPartner(partner.id), name: partner.name }}
+                        data={partner}
                       />
                     ))
                   ) : (

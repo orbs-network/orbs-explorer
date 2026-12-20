@@ -1,5 +1,7 @@
+import { requirePortalUser } from "@/lib/auth";
+import { AdminNavigation } from "@/features/portal-admin/admin-navigation";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cacheSignal, Suspense } from "react";
 import { Button } from "@orbs/ui/controls/button";
 import { ViewTabs } from "@/components/view-tabs";
 import { Page } from "@/components/page";
@@ -24,12 +26,12 @@ import {
   type PortalFilters,
 } from "@/lib/portal-filters";
 
-export const metadata = { title: "Partner Portal analytics | Orbs Ops" };
+export const metadata = { title: "Partner Portal dashboard | Orbs Ops" };
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
 async function Analytics({ filters }: { filters: PortalFilters }) {
   let data;
   try {
-    data = await getPortalAnalytics(filters);
+    data = await getPortalAnalytics(filters, cacheSignal() ?? undefined);
   } catch {
     return (
       <Panel title="Portal analytics are unavailable">
@@ -81,6 +83,54 @@ async function Analytics({ filters }: { filters: PortalFilters }) {
           tone={data.failures.doc_count ? "danger" : "default"}
         />
       </MetricGrid>
+      <section className="rounded-xl border bg-card p-4 text-sm">
+        <h2 className="font-semibold">
+          Setup sessions · {filters.days} UTC{" "}
+          {filters.days === "1" ? "day" : "days"} through{" "}
+          {new Date(data.end).toISOString().slice(0, 16).replace("T", " ")} UTC
+        </h2>
+        {data.funnel === undefined ? (
+          <p>
+            Clear event and product filters to see the full session funnel for
+            this period.
+          </p>
+        ) : !data.funnel ? (
+          <p>Session counts unavailable.</p>
+        ) : (
+          <>
+            <ol className="my-3 grid gap-3 sm:grid-cols-3">
+              {(
+                [
+                  ["Visited", data.funnel.visits],
+                  ["Requested submission", data.funnel.attempts],
+                  ["Submitted successfully", data.funnel.successes],
+                ] as const
+              ).map(([label, count], index) => (
+                <li key={label}>
+                  <span className="text-muted-foreground">{label}</span>
+                  <div className="text-lg font-semibold tabular-nums">
+                    {count.toLocaleString()}{" "}
+                    {index > 0 && (
+                      <span className="text-sm font-normal">
+                        {data.funnel?.visits
+                          ? ((100 * count) / data.funnel.visits).toFixed(1) +
+                            "% of visits"
+                          : "— no visit denominator"}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="text-muted-foreground">
+              Each session ID counts once per stage, in order. Reloads start new
+              sessions. Only visits and subsequent steps with a session ID and
+              step number in this window count. Failure events above can repeat
+              across actions.
+            </p>
+          </>
+        )}
+      </section>
       <ViewTabs
         label="Portal analytics views"
         param="view"
@@ -264,28 +314,15 @@ export default async function PartnerPortalPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requirePortalUser();
   const filters = portalFilters(await searchParams);
   const key = portalHref(filters, { page: filters.page });
   return (
     <Page className="space-y-4">
-      <header className="space-y-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Partner Portal analytics
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Follow Spot fees and Perps deposits, investigate failures, and trace
-            a wallet’s activity.
-          </p>
-        </div>
-        <Link
-          href="/partner-portal/payments"
-          className="inline-flex min-h-11 items-center text-sm text-link hover:underline"
-        >
-          Payment lookup
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AdminNavigation view="analytics" />
         <PortalFilterBar filters={filters} />
-      </header>
+      </div>
       <Suspense
         key={key}
         fallback={<AnalyticsSkeleton label="Loading portal analytics" />}

@@ -147,19 +147,26 @@ export function OrderIdentityCell({
   actions?: ReactNode;
 }) {
   return (
-    <div className="min-w-44 space-y-1">
+    <div className="min-w-0 space-y-0.5">
       <div className="flex items-center justify-between gap-1">
         <Link
           href={orderDetailHref(order.hash, order.source, scope)}
           aria-label={`Open order ${order.hash}`}
           title={`Order ${order.hash}`}
-          className="inline-flex min-h-8 min-w-0 rounded-sm text-sm text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-6 min-w-0 items-center rounded-sm text-sm text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <OrderRowPair order={order} allowCopy={false} />
         </Link>
         {actions}
       </div>
-      {partner && <p className="text-xs text-muted-foreground">{partner}</p>}
+      {partner && (
+        <p
+          className="whitespace-normal break-words text-xs leading-snug text-muted-foreground"
+          title={partner}
+        >
+          {partner}
+        </p>
+      )}
       <p
         className="font-mono text-[11px] text-muted-foreground"
         title={order.hash}
@@ -175,11 +182,11 @@ export function OrderRowNetwork({ order }: { order: ListOrder }) {
   const network = compactOrderNetwork(chainId);
   return (
     <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs"
+      className="inline-flex max-w-full items-center gap-1.5 whitespace-normal text-xs leading-snug"
       title={network.title}
     >
       <NetworkIcon chainId={chainId} name={network.label} />
-      {network.label}
+      <span className="min-w-0 break-words">{network.label}</span>
     </span>
   );
 }
@@ -217,6 +224,12 @@ export function OrderRowStatus({
             : "")
         }
       >
+        {compact && status !== "failed" && (
+          <span
+            aria-hidden
+            className="size-1.5 shrink-0 rounded-full bg-current"
+          />
+        )}
         {status === "failed" && (
           <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
         )}
@@ -241,7 +254,7 @@ export function OrderRowProgress({ order }: { order: ListOrder }) {
     planned = reportedNumber(order.metadata.expectedChunks);
   return (
     <span
-      className="whitespace-nowrap text-xs tabular-nums text-muted-foreground"
+      className="inline-flex max-w-full flex-col gap-1.5 whitespace-normal text-xs leading-snug tabular-nums text-muted-foreground"
       title="Successful executions out of planned trades; this count does not measure value filled."
     >
       {success === undefined && planned === undefined
@@ -251,6 +264,19 @@ export function OrderRowProgress({ order }: { order: ListOrder }) {
           : planned === undefined
             ? `${success} completed · plan unreported`
             : `${success} of ${planned} trades`}
+      {success !== undefined && planned !== undefined && planned > 0 && (
+        <span
+          aria-hidden
+          className="h-1 w-16 max-w-full overflow-hidden rounded-full bg-muted-foreground/25"
+        >
+          <span
+            className="block h-full rounded-full bg-current"
+            style={{
+              width: `${Math.max(0, Math.min(100, (success / planned) * 100))}%`,
+            }}
+          />
+        </span>
+      )}
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import type { ListOrder, Order } from "@orbs/domain/twap/types";
 import type { Token } from "@orbs/domain/types";
 import { isAddress } from "viem";
@@ -125,6 +126,7 @@ export function getOrderSearchText(order: ListOrder): string {
     metadata.srcToken?.name,
     metadata.dstToken?.symbol,
     metadata.dstToken?.name,
+    getSpotOrderCategory(order),
     metadata.orderType,
     metadata.status,
     metadata.displayOnlyStatus,
@@ -260,7 +262,7 @@ export function investigateOrders(
       return false;
     if (
       filters.type !== "all" &&
-      (order.metadata.orderType?.trim() || "unreported") !== filters.type
+      (getSpotOrderCategory(order) || "unreported") !== filters.type
     )
       return false;
     if (
@@ -463,6 +465,7 @@ export function fullOrderToInspectionOrder(
     totalUSDAmount: "",
     order: {
       witness: {
+        start: order.order.witness.start,
         swapper: order.order.witness.swapper,
         chainId: getTwapOrderChainId(order) ?? 0,
         deadline: order.order.witness.deadline,

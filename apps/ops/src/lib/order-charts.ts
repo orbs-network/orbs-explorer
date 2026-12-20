@@ -1,3 +1,4 @@
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import type { ListOrder } from "@orbs/domain/twap/types";
 import {
   getOrderValueUsd,
@@ -120,7 +121,7 @@ export function buildOrderCharts(
   const types = new Map<string, ListOrder[]>();
   for (const order of orders) {
     const source = order.source ?? "Source not provided";
-    const type = order.metadata.orderType?.trim() || "Type not provided";
+    const type = getSpotOrderCategory(order) || "Type not provided";
     if (!sources.has(source)) sources.set(source, []);
     if (!types.has(type)) types.set(type, []);
     sources.get(source)!.push(order);

@@ -37,7 +37,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@orbs/ui/controls/drawer";
-import { PARTNERS } from "@orbs/domain/partners";
+import { useLHPartners } from "@orbs/domain/liquidity-hub/queries";
 import {
   QueryFilterParams,
   useQueryFilterParams,
@@ -343,13 +343,11 @@ const ChainsFilter = () => {
 };
 
 const PartnersFilter = () => {
-  const options = useMemo(() => {
-    return map(PARTNERS, (partner) => ({
-      label: partner.name,
-      value: partner.id,
-      logo: partner.logo,
-    }));
-  }, []);
+  const { data = [] } = useLHPartners();
+  const options = data.map(({ partnerId, partnerName }) => ({
+    label: partnerName,
+    value: partnerId,
+  }));
 
   return (
     <SelectFilter

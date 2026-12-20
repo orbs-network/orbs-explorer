@@ -9,7 +9,7 @@ import {
 } from "viem";
 import { TransferLog } from "./types";
 import { LIQUIDITY_HUB_PARTNER_CHAINS } from "./partner-chains";
-import { Partners } from "../types";
+
 
 export function padArrayToLength<T = number>(
   arr: T[],
@@ -142,11 +142,11 @@ export const getERC20Transfers = async (
   });
 };
 
-export const getPartnerChains = (partnerId?: Partners) => {
+export const getPartnerChains = (partnerId?: string) => {
   if (!partnerId) return [];
   return LIQUIDITY_HUB_PARTNER_CHAINS[
     partnerId as keyof typeof LIQUIDITY_HUB_PARTNER_CHAINS
-  ];
+  ] ?? [];
 };
 
 export const keywordScriptFilter = (field: string, values: string[]) => ({

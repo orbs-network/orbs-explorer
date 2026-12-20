@@ -1,6 +1,9 @@
 import type { SpotConfig } from "@orbs/domain/twap/types";
 import { getPartnerChainPairs } from "@orbs/domain/twap/utils/orders-overview";
-import { getSpotPartnerIdentity } from "@orbs/domain/twap/partner-catalog";
+import {
+  getSpotPartnerIdentity,
+  withSpotChainDefaults,
+} from "@orbs/domain/twap/partner-catalog";
 import { isAddress } from "viem";
 
 /** Include current and historical adapters: a partner name alone can omit old deployments. */
@@ -10,6 +13,7 @@ export function historyExchangeForPartners(
   chainIds: string[] = [],
 ): string | undefined {
   if (!partnerIds.length) return undefined;
+  if (config) config = withSpotChainDefaults(config, chainIds.map(Number));
   const selected = new Set(
     partnerIds.map((id) => getSpotPartnerIdentity(id, config).partnerId),
   );

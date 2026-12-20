@@ -28,6 +28,7 @@ export function ContinuousTable<T>({
   itemKey,
   rowHref,
   minWidth = 720,
+  defaultPageSize = 25,
   viewportHeight: _viewportHeight,
   columnWidths,
 }: {
@@ -36,7 +37,8 @@ export function ContinuousTable<T>({
   header: ReactNode;
   rowContent: (item: T, index: number) => ReactNode;
   itemKey: (item: T) => string;
-  rowHref?: (item: T) => string;
+  rowHref?: (item: T) => string | undefined;
+  defaultPageSize?: 25 | 50 | 100;
   minWidth?: number;
   viewportHeight?: string | number;
   columnWidths?: readonly string[];
@@ -60,7 +62,7 @@ export function ContinuousTable<T>({
     sizeKey = `table_size_${key}`;
   const size = [25, 50, 100].includes(Number(search.get(sizeKey)))
     ? Number(search.get(sizeKey))
-    : 25;
+    : defaultPageSize;
   const pages = Math.max(1, Math.ceil(tableItems.length / size));
   const requested = Number(search.get(pageKey) || 1);
   const page = Math.min(
@@ -73,7 +75,7 @@ export function ContinuousTable<T>({
     const next = new URLSearchParams(search.toString());
     if (nextPage === 1) next.delete(pageKey);
     else next.set(pageKey, String(nextPage));
-    if (nextSize === 25) next.delete(sizeKey);
+    if (nextSize === defaultPageSize) next.delete(sizeKey);
     else next.set(sizeKey, String(nextSize));
     router.push(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
   };
@@ -148,7 +150,7 @@ export function ContinuousTable<T>({
             ? `${(start + 1).toLocaleString()}–${Math.min(start + size, tableItems.length).toLocaleString()} of ${tableItems.length.toLocaleString()}`
             : "0 results"}
         </p>
-        {(tableItems.length > 25 || size !== 25) && (
+        {(tableItems.length > 25 || size !== defaultPageSize) && (
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor={`${id}-size`} className="flex items-center gap-2">
               Rows per page

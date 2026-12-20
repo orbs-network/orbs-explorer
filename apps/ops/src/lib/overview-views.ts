@@ -54,8 +54,12 @@ export function canonicalOverviewQuery(query: string): string {
     ),
   ].sort();
   partners.forEach((partnerId) => next.append("partner_id", partnerId));
-  if (current.get("show_inactive_partners") === "1")
-    next.set("show_inactive_partners", "1");
+  const inactive = current.get("show_inactive_partners");
+  if (inactive === "0" || inactive === "1")
+    next.set("show_inactive_partners", inactive);
+  const product = current.get("integration_product");
+  if (product && ["spot", "twap", "liquidityHub"].includes(product))
+    next.set("integration_product", product);
   const signal = current.get("overview_signal_view");
   if (signal && signal !== "activity" && signalViews.has(signal))
     next.set("overview_signal_view", signal);

@@ -15,8 +15,6 @@ import {
 const LIMIT = 1000;
 
 export function useLiquidityHubDashboard() {
-  const partners = useMemo(() => getLHPartners(), []);
-
   const query = useQuery({
     queryKey: ["liquidityHubOverview", "last7days"],
     queryFn: async ({ signal }) => {
@@ -54,6 +52,10 @@ export function useLiquidityHubDashboard() {
 
   const { data: allSwaps = [], isLoading, isError, error } = query;
 
+  const partners = useMemo(
+    () => getLHPartners(allSwaps.map((swap) => swap.dex ?? "")),
+    [allSwaps],
+  );
   const stats: LHPartnerStats[] = useMemo(() => {
     if (!partners.length) return [];
     return partners
@@ -67,7 +69,7 @@ export function useLiquidityHubDashboard() {
   }, [partners, allSwaps]);
 
   const swapsByPartnerId = useMemo(() => {
-    const map: Record<string, LiquidityHubSwap[]> = {};
+    const map: Record<string, LiquidityHubSwap[]> = Object.create(null);
     partners.forEach((p) => {
       map[p.partnerId] = allSwaps.filter((s) =>
         swapBelongsToPartner(s, p.partnerId),

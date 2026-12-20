@@ -1,19 +1,10 @@
-import type { ListOrder } from "../types";
-import { PARTNERS } from "../../partners";
+import type { ListOrder, SpotConfig } from "../types";
+import { canonicalPartnerId } from "../../partners";
 import { getTwapOrderChainId } from "./index";
-import { getSpotPartnerIdentity } from "../partner-catalog";
-
-type SpotConfig = Record<
-  string,
-  {
-    dex?: Record<string, { adapter?: string }>;
-    partnerAdapters?: {
-      partnerId: string;
-      partnerName: string;
-      adapter: string;
-    }[];
-  }
->;
+import {
+  getSpotPartnerIdentity,
+  withSpotChainDefaults,
+} from "../partner-catalog";
 
 export const OVERVIEW_STATUSES = {
   completed: {
@@ -236,7 +227,10 @@ export function getPartnerByAdapter(
 ): { partnerId: string; partnerName: string } | null {
   if (!config || !adapter) return null;
   const target = adapter.toLowerCase();
-  const matches = getPartnerChainPairs(config).filter(
+  const networks = typeof chainId === "number" ? [chainId] : (chainId ?? []);
+  const matches = getPartnerChainPairs(
+    withSpotChainDefaults(config, networks),
+  ).filter(
     (pair) =>
       (chainId === undefined ||
         (typeof chainId === "number"
@@ -250,9 +244,7 @@ export function getPartnerByAdapter(
       return [
         identity.partnerId.toLowerCase(),
         {
-          partnerId:
-            PARTNERS.find((partner) => partner.id === identity.partnerId)?.id ??
-            pair.partnerId,
+          partnerId: canonicalPartnerId(pair.partnerId),
           partnerName: pair.partnerName,
         },
       ] as const;

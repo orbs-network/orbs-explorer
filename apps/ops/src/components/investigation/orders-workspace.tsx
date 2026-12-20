@@ -70,7 +70,6 @@ function OrdersDataWorkspace() {
                   {data.updatedAt > 0 && (
                     <SnapshotFreshness
                       updatedAt={data.updatedAt}
-                      refreshing={data.isRefreshing}
                       failed={data.isRefreshError}
                     />
                   )}
@@ -83,10 +82,7 @@ function OrdersDataWorkspace() {
                     onClick={data.refresh}
                     aria-label="Refresh all orders"
                   >
-                    <RefreshCw
-                      aria-hidden
-                      className={`size-3.5 ${data.isRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
-                    />
+                    <RefreshCw aria-hidden className="size-3.5" />
                   </Button>
                 </div>
               </header>

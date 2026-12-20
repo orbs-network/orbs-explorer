@@ -1,9 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import {
-  LIQUIDITY_HUB_ELASTIC_CLIENT_URL,
-  LIQUIDITY_HUB_ELASTIC_SERVER_URL,
-  TX_TRACE_SERVER,
-} from "../consts";
+import { LIQUIDITY_HUB_ELASTIC_SERVER_URL, TX_TRACE_SERVER } from "../consts";
 import {
   LiquidityHubQuote,
   LiquidityHubSwap,
@@ -14,13 +10,13 @@ import { useQueryFilterParams } from "../hooks/use-query-filter-params";
 import { fetchElastic } from "../api";
 import { elasticQueries } from "./elastic-queries";
 import { useMemo } from "react";
-import { PARTNERS } from "../partners";
+import { partnerOverride } from "../partners";
+import { getLHPartners } from "./dashboard";
+import { loadDexMetrics } from "./dex-metrics";
 import _ from "lodash";
 import { isHash } from "viem";
 import { parseTimestampFromQuery } from "../utils/utils";
-import { getPartnerChains } from "./helpers";
 import { getLiquidityHubTx } from "./api";
-type ClientLog = { userAgent?: string; ua?: string } | undefined;
 
 function toFilterValues(value: unknown): string[] | undefined {
   const values = Array.isArray(value) ? value : value ? [value] : [];
@@ -29,6 +25,34 @@ function toFilterValues(value: unknown): string[] | undefined {
   );
 
   return filtered.length ? filtered : undefined;
+}
+
+export function useLHPartners() {
+  return useQuery({
+    queryKey: ["liquidity-hub", "partners", "filter"],
+    staleTime: 300_000,
+    queryFn: async ({ signal }) => {
+      const { data } = await axios.post(
+        `${LIQUIDITY_HUB_ELASTIC_SERVER_URL}/_search`,
+        {
+          size: 0,
+          query: { term: { "type.keyword": "swap" } },
+          aggs: { partners: { terms: { field: "dex.keyword", size: 10000 } } },
+        },
+        { signal, timeout: 20_000 },
+      );
+      const partners = data.aggregations.partners;
+      if (
+        data.timed_out ||
+        data._shards?.failed ||
+        partners.sum_other_doc_count
+      )
+        throw new Error("Incomplete Liquidity Hub partner list");
+      return getLHPartners(
+        partners.buckets.map(({ key }: { key: string }) => key),
+      );
+    },
+  });
 }
 
 export const useLHSwaps = () => {
@@ -73,7 +97,9 @@ export const useLHSwaps = () => {
         chainId: chain_id,
         limit: 100,
         walletAddress: toFilterValues(user),
-        dex: partner_id,
+        dex: partner_id?.flatMap(
+          (id) => partnerOverride(id)?.identifiers ?? [id],
+        ),
         minDollarValue: min_dollar_value,
         inToken: in_token,
         outToken: out_token,
@@ -249,95 +275,42 @@ export const useLHTotalUniqueSwappers = () => {
   });
 };
 
-export const useLHDexVolume = () => {
+function useLHDexMetric(metric: "volume" | "fees") {
   const {
     query: { timestamp },
   } = useQueryFilterParams();
-
-  const { from: startDate, to: endDate } = useMemo(
+  const { from, to } = useMemo(
     () => parseTimestampFromQuery(timestamp),
     [timestamp],
   );
-
   return useQuery({
-    queryKey: ["useLHDexVolume", timestamp],
-    queryFn: async ({ signal }) => {
-      const getVolume = async (partnerId: string, chainId: number) => {
-        const data = elasticQueries.getDexVolume(
+    queryKey: ["liquidity-hub", "dex-metrics", timestamp],
+    queryFn: ({ signal }) =>
+      loadDexMetrics(
+        async (query) => {
+          const response = await axios.post(
+            `${LIQUIDITY_HUB_ELASTIC_SERVER_URL}/_search`,
+            query,
+            { signal },
+          );
+          return response.data;
+        },
+        from,
+        to,
+      ),
+    select: (rows) =>
+      rows
+        .map(({ partnerId, chainId, ...metrics }) => ({
           partnerId,
           chainId,
-          startDate,
-          endDate,
-        );
-        const response = await axios.post(
-          `${LIQUIDITY_HUB_ELASTIC_SERVER_URL}/_search`,
-          { ...data },
-          { signal },
-        );
-        return {
-          partnerId,
-          chainId,
-          value: response.data.aggregations["0"].value as number,
-        };
-      };
-
-      const result = await Promise.all(
-        PARTNERS.map((partner) => {
-          return getPartnerChains(partner.id).map((chainId) => {
-            return getVolume(partner.id, chainId);
-          });
-        }).flat(),
-      );
-
-      return result.sort((a, b) => b.value - a.value);
-    },
+          value: metrics[metric],
+        }))
+        .sort((a, b) => b.value - a.value),
   });
-};
+}
 
-export const useLHDexFees = () => {
-  const {
-    query: { timestamp },
-  } = useQueryFilterParams();
-
-  const { from: startDate, to: endDate } = useMemo(
-    () => parseTimestampFromQuery(timestamp),
-    [timestamp],
-  );
-
-  return useQuery({
-    queryKey: ["useLHDexFees", timestamp],
-    queryFn: async ({ signal }) => {
-      const getFees = async (partnerId: string, chainId: number) => {
-        const data = elasticQueries.getDexFees(
-          partnerId,
-          chainId,
-          startDate,
-          endDate,
-        );
-        const response = await axios.post(
-          `${LIQUIDITY_HUB_ELASTIC_SERVER_URL}/_search`,
-          { ...data },
-          { signal },
-        );
-        return {
-          partnerId,
-          chainId,
-          value: response.data.aggregations["0"].value as number,
-        };
-      };
-
-      const calls = PARTNERS.map((partner) => {
-        return getPartnerChains(partner.id).map((chainId) => {
-          return getFees(partner.id, chainId);
-        });
-      }).flat();
-
-      const result = await Promise.all(calls);
-      return result.sort((a, b) => b.value - a.value);
-    },
-    staleTime: Infinity,
-  });
-};
+export const useLHDexVolume = () => useLHDexMetric("volume");
+export const useLHDexFees = () => useLHDexMetric("fees");
 
 export const useLHQuotes = () => {
   const {
@@ -529,53 +502,5 @@ export const useDexSwapsCountByStatus = (
       );
       return result.data.aggregations.successSwaps.doc_count;
     },
-  });
-};
-
-export const useClientLogs = () => {
-  const {
-    query: { timestamp },
-  } = useQueryFilterParams();
-
-  const { from: startDate, to: endDate } = useMemo(
-    () => parseTimestampFromQuery(timestamp),
-    [timestamp],
-  );
-
-  return useQuery({
-    queryKey: ["useClientLogs", timestamp],
-    queryFn: async ({ signal }) => {
-      const fetchPaginated = async (page: number) => {
-        const data = elasticQueries.getClientLogs({
-          page: page,
-          limit: 1000,
-          startDate: startDate,
-          endDate: endDate,
-        });
-
-        return fetchElastic<LiquidityHubSwap>(
-          LIQUIDITY_HUB_ELASTIC_CLIENT_URL,
-          data,
-          signal,
-        );
-      };
-
-      const allResults: LiquidityHubSwap[] = [];
-      let page = 0;
-      let hasMore = true;
-
-      while (hasMore) {
-        const result = await fetchPaginated(page);
-        if (result.length === 0) {
-          hasMore = false;
-        } else {
-          allResults.push(...result);
-          page++;
-        }
-      }
-
-      return allResults;
-    },
-    refetchInterval: 10000,
   });
 };

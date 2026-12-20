@@ -39,7 +39,7 @@ test("overview queries save only supported filters and display, with determinist
     canonicalOverviewQuery(
       "period=7&overview_signal_view=activity&show_inactive_partners=0",
     ),
-    "",
+    "show_inactive_partners=0",
   );
   assert.equal(
     canonicalOverviewQuery(

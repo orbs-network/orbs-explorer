@@ -1,4 +1,5 @@
-import { PARTNERS } from "@orbs/domain/partners";
+import { getSpotPartnerIdentity } from "@orbs/domain/twap/partner-catalog";
+import { partnerOverride } from "@orbs/domain/partners";
 import { isOrderPeriod } from "./order-period";
 import type { SpotConfig } from "@orbs/domain/twap/types";
 import { getPartnerByAdapter } from "@orbs/domain/twap/utils/orders-overview";
@@ -10,37 +11,39 @@ import {
 
 export const PARTNER_VIEWS = [
   {
-    value: "orders",
-    label: "Orders",
-    description: "Search and filter this app’s order history.",
-  },
-  {
     value: "overview",
     label: "Overview",
     description:
       "Start with this app’s order totals, value, and latest activity.",
   },
+  {
+    value: "orders",
+    label: "Orders",
+    description: "Search and filter this app’s order history.",
+  },
 ] as const;
 
 export type PartnerView = (typeof PARTNER_VIEWS)[number]["value"];
-export const PARTNER_TABS = [
-  { value: "orders", label: "Orders", views: ["orders"] },
-  { value: "overview", label: "Overview", views: ["overview"] },
-] as const satisfies readonly {
-  value: string;
-  label: string;
-  views: readonly PartnerView[];
-}[];
+export type PartnerSection = "overview" | "spot" | "twap" | "liquidityHub";
+
+export function partnerSectionHref(
+  partnerId: string,
+  search: ScopeSearch,
+  section: PartnerSection,
+  chains?: readonly string[],
+) {
+  const href = partnerHref(
+    partnerId,
+    search,
+    section === "overview" ? "overview" : "orders",
+    chains,
+  );
+  return section === "twap" || section === "liquidityHub"
+    ? href + "&product=" + section
+    : href;
+}
 
 export type ScopeSearch = string | Pick<URLSearchParams, "get" | "getAll">;
-
-const partnerAliases = new Map(
-  PARTNERS.flatMap((partner) =>
-    [partner.id, ...partner.identifiers].map(
-      (alias) => [alias.toLowerCase(), partner.id] as const,
-    ),
-  ),
-);
 
 /** Retain configured custom IDs while resolving registered aliases and adapters. */
 export function resolvePartnerId(
@@ -58,8 +61,10 @@ export function resolvePartnerId(
     );
     if (resolved) return resolved.partnerId;
   }
+  if (config && !normalized.startsWith("adapter-"))
+    return getSpotPartnerIdentity(id, config).partnerId;
   return (
-    partnerAliases.get(normalized) ??
+    partnerOverride(normalized)?.id ??
     (normalized.startsWith("adapter-") ? normalized : id)
   );
 }
@@ -96,7 +101,7 @@ export function getPartnerView(value?: string | null): PartnerView {
     ? "orders"
     : value;
   return (
-    PARTNER_VIEWS.find((view) => view.value === canonical)?.value ?? "orders"
+    PARTNER_VIEWS.find((view) => view.value === canonical)?.value ?? "overview"
   );
 }
 
@@ -223,12 +228,11 @@ export function partnerHref(
   const params = partnerScopeSearch(id, search, chainIdsOverride);
   const legacy = legacyPartnerOrdersHref(
     id,
-    new URLSearchParams([...params, ["view", view ?? "orders"]]),
+    new URLSearchParams([...params, ["view", view ?? "overview"]]),
   );
   if (legacy) return legacy;
   const selectedView = getPartnerView(view);
-  if (view !== undefined || selectedView !== "orders")
-    params.set("view", selectedView);
+  if (view !== undefined) params.set("view", selectedView);
   // The route owns this scope; query partners are needed only on global pages.
   params.delete("partner_id");
   return `/partners/${encodeURIComponent(id)}${params.size ? `?${params}` : ""}`;

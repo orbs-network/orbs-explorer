@@ -1,6 +1,6 @@
 import { createPublicClient, fallback, http } from "viem";
 import * as chains from "viem/chains";
-import { PARTNERS } from "./partners";
+export { getPartner } from "./partners";
 import { EXTRA_CHAINS } from "./extra-chains";
 
 const getChain = (chainId?: number) => {
@@ -11,7 +11,11 @@ const getChain = (chainId?: number) => {
   );
 };
 
-export const getPublicClient = (chainId: number, rpcKey?: string) => {
+export const getPublicClient = (
+  chainId: number,
+  rpcKey?: string,
+  signal?: AbortSignal,
+) => {
   const chain = getChain(chainId);
   if (!chain) return undefined;
   const rpcBaseUrl = process.env.NEXT_PUBLIC_RPC_URL?.trim();
@@ -33,16 +37,25 @@ export const getPublicClient = (chainId: number, rpcKey?: string) => {
     // Keep metadata available when the proxy is unset, offline, or does not
     // support a chain. Bound each attempt to fit inside the token API timeout.
     transport: fallback(
-      urls.map((url) => http(url, { timeout: 3_000, retryCount: 0 })),
+      urls.map((url) =>
+        http(url, {
+          timeout: 3_000,
+          retryCount: 0,
+          // Preserve viem's per-attempt deadline alongside caller cancellation.
+          fetchFn: signal
+            ? (input, init) => {
+                signal.throwIfAborted();
+                return fetch(input, {
+                  ...init,
+                  signal: init?.signal
+                    ? AbortSignal.any([signal, init.signal])
+                    : signal,
+                });
+              }
+            : undefined,
+        }),
+      ),
       { retryCount: 0 },
     ),
   }) as ReturnType<typeof createPublicClient>;
-};
-
-export const getPartner = (id?: string) => {
-  if (!id) return undefined;
-
-  return PARTNERS.find((p) =>
-    p.identifiers.some((i) => i.toLowerCase() === id.toLowerCase()),
-  );
 };

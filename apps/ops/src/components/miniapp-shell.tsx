@@ -1,13 +1,11 @@
 import type { ComponentType, ReactNode } from "react";
-import { requirePortalUser, requireStaffUser } from "@/lib/auth";
+import { requireStaffUser } from "@/lib/auth";
 import { StaffActions } from "./staff-actions";
 import Link from "next/link";
 import Image from "next/image";
 import type { MiniappId } from "@/lib/miniapps";
 import { MiniappSwitcher } from "./miniapp-switcher";
 import { ViewNavigation, type MiniappNavigationProps } from "./view-navigation";
-import { LOCAL_USER_ID } from "@/lib/local-auth";
-import { AUTH_DISABLED_USER_ID } from "@/lib/auth-bypass";
 
 export async function MiniappShell({
   app,
@@ -18,37 +16,23 @@ export async function MiniappShell({
   navigation?: ComponentType<MiniappNavigationProps>;
   children: ReactNode;
 }) {
-  const user =
-    app === "partner-portal"
-      ? await requirePortalUser()
-      : await requireStaffUser();
+  const user = await requireStaffUser();
   return (
     <Navigation
       brand={
-        <Link
-          href="/"
-          aria-label="Orbs Ops app menu"
-          className="flex w-fit items-center gap-2 rounded text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Image src="/orbs/orbs-mark.svg" alt="" width={28} height={28} />
-          <span className="hidden sm:inline">Orbs Ops</span>
-        </Link>
-      }
-      actions={
-        <>
-          <StaffActions
-            email={user.email}
-            accessMode={
-              user.id === AUTH_DISABLED_USER_ID
-                ? "disabled"
-                : user.id === LOCAL_USER_ID
-                  ? "local"
-                  : "google"
-            }
-          />
+        <div className="flex items-center gap-2 sm:gap-4">
+          <Link
+            href="/"
+            aria-label="Orbs Ops app menu"
+            className="flex shrink-0 items-center gap-2 rounded text-base font-semibold tracking-tight focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Image src="/orbs/orbs-mark.svg" alt="" width={28} height={28} />
+            <span className="hidden sm:inline">Orbs Ops</span>
+          </Link>
           {app && <MiniappSwitcher active={app} />}
-        </>
+        </div>
       }
+      actions={<StaffActions email={user.email} />}
     >
       {children}
     </Navigation>

@@ -322,7 +322,7 @@ test("partner lookup includes legacy service adapters and de-duplicates current 
   ]) {
     assert.deepEqual(getPartnerByAdapter(config, adapter, 43114), {
       partnerId: "blackhole",
-      partnerName: "Blackhole",
+      partnerName: adapter === currentAdapter ? "blackhole" : "Blackhole",
     });
   }
   assert.equal(getPartnerByAdapter(config, legacyAdapter, 137), null);
@@ -346,7 +346,7 @@ test("adapter identity stays chain-specific when different apps reuse one addres
 
   assert.deepEqual(getPartnerByAdapter(config, sharedAdapter, 137), {
     partnerId: "quickswap",
-    partnerName: "Quickswap",
+    partnerName: "quick",
   });
   assert.deepEqual(getPartnerByAdapter(config, sharedAdapter, 42161), {
     partnerId: "ramses",
@@ -382,7 +382,7 @@ test("known aliases resolve canonically and configured custom partner IDs retain
   for (const adapter of ["current-spooky", "old-spooky"])
     assert.deepEqual(getPartnerByAdapter(config, adapter, 137), {
       partnerId: "spookyswap",
-      partnerName: "Spookyswap",
+      partnerName: adapter === "current-spooky" ? "spooky" : "Spookyswap",
     });
   assert.deepEqual(getPartnerByAdapter(config, "old-custom", 137), {
     partnerId: "MyDesk",
@@ -410,7 +410,7 @@ test("the same named app on multiple networks remains identifiable without a cha
 
   assert.deepEqual(getPartnerByAdapter(config, "shared-quick"), {
     partnerId: "quickswap",
-    partnerName: "Quickswap",
+    partnerName: "quick",
   });
 });
 
@@ -443,7 +443,7 @@ test("partner details identify a historical Blackhole adapter without claiming i
 
   const current = getSpotPartnerConfig(config, currentConfig.adapter, 43114);
   assert.equal(current.partnerId, "blackhole");
-  assert.equal(current.partnerName, "Blackhole");
+  assert.equal(current.partnerName, "blackhole");
   assert.deepEqual(current.config, currentConfig);
 });
 
@@ -477,7 +477,7 @@ test("partner detail lookup respects network ambiguity, registered aliases and c
   for (const identifier of [sharedAdapter, "quick", "quickswap"]) {
     const quick = getSpotPartnerConfig(config, identifier, 137);
     assert.equal(quick.partnerId, "quickswap");
-    assert.equal(quick.partnerName, "Quickswap");
+    assert.equal(quick.partnerName, "quick");
     assert.equal(quick.chainId, 137);
   }
   const ramses = getSpotPartnerConfig(config, sharedAdapter, 42161);

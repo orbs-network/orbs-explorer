@@ -8,7 +8,10 @@ import { Input } from "@orbs/ui/controls/input";
 import { JsonPreviewDialog } from "@orbs/ui/json-preview-dialog";
 import { formatOrderDate } from "@/components/orders-overview/overview-display";
 import { EmptyState } from "@/components/operations/primitives";
-import { EventListSkeleton } from "@/components/loading-skeletons";
+import {
+  EventListSkeleton,
+  InlineSkeleton,
+} from "@/components/loading-skeletons";
 
 function eventLabel(record: Record<string, unknown>, index: number): string {
   for (const key of [
@@ -58,11 +61,13 @@ export function OrderClientLogs({ hash }: { hash: string }) {
             void query.refetch();
           }}
         >
-          {query.isFetching
-            ? "Loading client logs…"
-            : requested || records
-              ? "Refresh client logs"
-              : "Load client logs"}
+          {query.isLoading ? (
+            <InlineSkeleton label="Loading client logs" className="w-24" />
+          ) : requested || records ? (
+            "Refresh client logs"
+          ) : (
+            "Load client logs"
+          )}
         </Button>
         {records && (
           <span className="text-xs text-muted-foreground">
@@ -71,7 +76,7 @@ export function OrderClientLogs({ hash }: { hash: string }) {
           </span>
         )}
       </div>
-      {query.isFetching && !records && <EventListSkeleton />}
+      {query.isLoading && <EventListSkeleton />}
       {query.isError && (
         <div
           role="alert"

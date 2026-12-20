@@ -1,5 +1,6 @@
 "use client";
 
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { useCallback, useState } from "react";
 import {
   OrderPreviewButton,
@@ -74,7 +75,7 @@ const Status = ({ item }: { item: ListOrder }) => {
 const OrderTypeComponent = ({ item }: { item: ListOrder }) => {
   return (
     <span className="px-2 py-1 bg-muted rounded text-xs font-medium text-muted-foreground">
-      {item.metadata.orderType}
+      {getSpotOrderCategory(item)}
     </span>
   );
 };

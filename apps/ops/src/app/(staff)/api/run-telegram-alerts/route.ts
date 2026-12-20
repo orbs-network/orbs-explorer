@@ -17,6 +17,7 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   const req = new Request(request.url, {
+    signal: request.signal,
     headers: process.env.CRON_SECRET
       ? new Headers({
           Authorization: `Bearer ${process.env.CRON_SECRET}`,

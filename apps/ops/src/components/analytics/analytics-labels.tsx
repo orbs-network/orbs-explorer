@@ -71,4 +71,4 @@ export function TokenReferenceCopy({ reference }: { reference: MarketToken }) {
 
 export const cellClass = "whitespace-nowrap px-3 py-3 text-left";
 export const inspectClass =
-  "rounded text-left tabular-nums transition-colors motion-reduce:transition-none enabled:hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground/60";
+  "rounded text-left tabular-nums transition-colors motion-reduce:transition-none enabled:hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground disabled:opacity-100";

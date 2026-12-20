@@ -106,7 +106,6 @@ export function useSpotOverview({
     orders,
     allOrders: ordersQuery.data ?? [],
     historyScope: normalizeSpotHistoryScope(historyScope),
-    config: configQuery.data ?? null,
     configUpdatedAt: configQuery.dataUpdatedAt,
     isConfigError: configQuery.isError,
     isLoading: enabled && (configQuery.isPending || ordersQuery.isPending),
@@ -118,7 +117,7 @@ export function useSpotOverview({
     warnings: [
       ...(configQuery.isError
         ? [
-            "Trading app names could not be loaded. Orders and totals are still available; some apps are unidentified.",
+            "Trading app names could not be loaded. Orders and totals are still available.",
           ]
         : []),
       ...(ordersQuery.isError && ordersQuery.data
@@ -129,7 +128,7 @@ export function useSpotOverview({
     ],
     updatedAt: ordersQuery.dataUpdatedAt,
     isRefreshing: ordersQuery.isFetching || configQuery.isFetching,
-    isMetadataLoading: tokensQuery.isFetching,
+    isMetadataLoading: tokensQuery.isLoading,
     refresh,
     retry: refresh,
   };

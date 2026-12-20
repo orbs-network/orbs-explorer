@@ -1,32 +1,86 @@
 "use client";
+import { HistoryWait } from "@/components/history-wait";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { usePartnerProducts } from "@/hooks/use-partner-products";
 import { useMemo } from "react";
 import { RefreshCw } from "lucide-react";
+import {
+  useLiquidityHubPartners,
+  useSwapActivity,
+} from "@/hooks/use-liquidity-hub-partners";
 import { useOrderScope } from "@/hooks/use-order-scope";
 import { OrderFilters } from "@/components/order-filters";
 import { Page } from "@/components/page";
 import { Button } from "@orbs/ui/controls/button";
 import { useSpotOverview } from "@/hooks/use-spot-overview";
+import {
+  buildPartnerIntegrations,
+  scopePartnerIntegrations,
+} from "@/lib/partner-integrations";
 import { TradingAppsTable } from "@/components/orders-overview/trading-apps-table";
-import { OrdersOverview } from "@/components/orders-overview/orders-overview";
-import { useSearchParams } from "next/navigation";
+
 import { OperationsDataProvider } from "@/components/operations/operations-view";
 import { SnapshotFreshness } from "@/components/operations/snapshot-freshness";
 import { buildPlacementReport } from "@/lib/placement-report";
-import { OverviewSkeleton } from "@/components/loading-skeletons";
+import {
+  OverviewSkeleton,
+  InlineSkeleton,
+} from "@/components/loading-skeletons";
 
 export default function TwapOverviewPage() {
   const scope = useOrderScope();
   const { key: scopeKey } = scope;
-  const searchParams = useSearchParams();
   const overview = useSpotOverview({
     ...scope,
     loadTokenMetadata: false,
     includePreviousPeriod: true,
   });
-  const showInactivePartners =
-    searchParams.get("show_inactive_partners") === "1";
+  const queryClient = useQueryClient();
+  const products = usePartnerProducts();
+  const hub = useLiquidityHubPartners();
+  const swaps = useSwapActivity(
+    scope.period,
+    overview.updatedAt || (overview.isError ? hub.dataUpdatedAt : 0),
+  );
+  const integrations = useMemo(
+    () =>
+      buildPartnerIntegrations(
+        overview.config,
+        overview.partnerOptions,
+        overview.networkOptions,
+        products.data?.products,
+        overview.partnerCards,
+        products.data?.versions,
+        hub.data,
+        products.data?.swapModulePartners,
+        products.data?.features,
+        swaps.data?.activity,
+      ),
+    [
+      overview.config,
+      overview.partnerOptions,
+      overview.networkOptions,
+      products.data,
+      hub.data,
+      overview.partnerCards,
+      swaps.data,
+    ],
+  );
+  const scopedPartners = useMemo(
+    () =>
+      scopePartnerIntegrations(
+        integrations.rows,
+        overview.selectedPartnerIds,
+        scope.chainIds,
+      ),
+    [integrations.rows, overview.selectedPartnerIds, scope.chainIds],
+  );
   const { isLoading, isError, partnerCards, orders, warnings } = overview;
+  const initialLoad =
+    isLoading ||
+    (products.isPending && !products.isFetched) ||
+    (hub.isPending && !hub.isFetched);
   const report = useMemo(
     () =>
       buildPlacementReport({
@@ -48,12 +102,6 @@ export default function TwapOverviewPage() {
       partnerCards,
     ],
   );
-  const visiblePartnerCards = showInactivePartners
-    ? partnerCards
-    : partnerCards.filter((card) =>
-        card.chains.some((chain) => chain.orders.length > 0),
-      );
-  const hiddenPartnerCount = partnerCards.length - visiblePartnerCards.length;
   return (
     <Page>
       <OperationsDataProvider data={overview} scope={scope}>
@@ -63,61 +111,52 @@ export default function TwapOverviewPage() {
               Overview
             </h1>
             <div className="flex flex-wrap items-center gap-2">
-              {overview.updatedAt > 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <SnapshotFreshness
-                    updatedAt={overview.updatedAt}
-                    refreshing={overview.isRefreshing}
-                    failed={overview.isRefreshError}
-                  />
-                </div>
+              {isLoading ? (
+                <InlineSkeleton label="Loading snapshot" className="w-28" />
+              ) : (
+                overview.updatedAt > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <SnapshotFreshness
+                      updatedAt={overview.updatedAt}
+                      failed={overview.isRefreshError}
+                    />
+                  </div>
+                )
               )}
               <Button
                 variant="outline"
                 size="icon"
                 className="size-8"
                 disabled={overview.isRefreshing}
-                onClick={overview.refresh}
+                onClick={() => {
+                  overview.refresh();
+                  void hub.refetch();
+                  if (swaps.isEnabled) void swaps.refetch();
+                  void queryClient.invalidateQueries({
+                    queryKey: ["legacy-twap"],
+                  });
+                }}
                 aria-label="Refresh overview"
               >
-                <RefreshCw
-                  aria-hidden
-                  className={`size-3.5 ${overview.isRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
-                />
+                <RefreshCw aria-hidden className="size-3.5" />
               </Button>
             </div>
           </header>
           <OrderFilters
             isLoading={isLoading}
             scope={scope}
-            networkOptions={overview.networkOptions}
-            partnerOptions={overview.partnerOptions}
+            networkOptions={integrations.networkOptions}
+            partnerOptions={integrations.partnerOptions}
           />
-          {isLoading && !isError && <OverviewSkeleton />}
-          {isError && (
-            <section role="alert" className="rounded-xl bg-destructive/10 p-5">
-              <h2 className="font-semibold">
-                Placement activity is unavailable
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Order history could not be loaded.
-              </p>
-              <Button
-                variant="outline"
-                className="mt-3"
-                onClick={overview.retry}
-              >
-                Try again
-              </Button>
-            </section>
-          )}
-          {!isLoading && !isError && (
-            <OrdersOverview
-              key={`summary:${scopeKey}`}
-              allOrders={orders}
-              navigationScope={scope}
-              report={report}
-            />
+          {initialLoad && (
+            <>
+              <HistoryWait />
+              <OverviewSkeleton
+                product={new URLSearchParams(scope.query).get(
+                  "integration_product",
+                )}
+              />
+            </>
           )}
           {warnings.map((warning) => (
             <p
@@ -128,14 +167,40 @@ export default function TwapOverviewPage() {
               {warning}
             </p>
           ))}
-          {!isLoading && !isError && (
+          {hub.isError && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Liquidity Hub server logs unavailable. Partner coverage could not
+              be refreshed.
+            </p>
+          )}
+          {products.isError && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Product logs unavailable. Showing deployment catalog assignments.
+            </p>
+          )}
+          {!initialLoad && (
             <section aria-label="Trading app activity">
               <TradingAppsTable
                 key={`apps:${scopeKey}`}
-                partnerCards={visiblePartnerCards}
-                snapshot={overview.updatedAt}
+                partnerCards={partnerCards}
+                report={report}
+                orders={orders}
+                retrySpot={overview.retry}
+                integrations={scopedPartners}
+                swapState={
+                  hub.isError && !hub.data
+                    ? "unavailable"
+                    : swaps.data
+                      ? "available"
+                      : swaps.isError || !swaps.isEnabled
+                        ? "unavailable"
+                        : "loading"
+                }
+                swapSnapshot={swaps.data?.end}
+                historyUnavailable={isError}
+                hasSpotConfig={Boolean(overview.config?.["*"])}
+                snapshot={overview.updatedAt || hub.dataUpdatedAt}
                 navigationScope={scope}
-                hiddenPartnerCount={hiddenPartnerCount}
                 previousPartnerCards={report.previousCards}
               />
             </section>

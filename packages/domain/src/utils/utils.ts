@@ -7,7 +7,7 @@ import _, { map } from "lodash";
 import { formatUnits, parseUnits, zeroAddress } from "viem";
 import BN from "bignumber.js";
 import { ListOrder, Order, Token, ChunkStatus } from "../types";
-import { PARTNERS } from "../partners";
+export { getPartner } from "../partners";
 import * as chains from "viem/chains";
 import { EXTRA_CHAINS } from "../extra-chains";
 import { chainLogosByChainId, wTokensByChainId } from "../chain";
@@ -196,11 +196,6 @@ export function formatDuration(seconds: number): string {
 }
 
 
-export const getPartner = (id?: string) => {
-  if (!id) return undefined;
-  
-  return PARTNERS.find((p) => p.identifiers.some(i => i.toLowerCase() === id.toLowerCase()));
-};
 
 export const getWrappedNativeCurrency = (chainId?: number) => {
   if (!chainId) return undefined;

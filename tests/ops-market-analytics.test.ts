@@ -219,7 +219,7 @@ test("source and type cohorts retain every selected order and give missing repor
   );
   assert.deepEqual(
     type.map((group) => group.label),
-    ["Market Order", "Limit", "Type not provided"],
+    ["Market", "Limit", "Type not provided"],
   );
   assert.equal(
     source.reduce((sum, group) => sum + group.orders.length, 0),

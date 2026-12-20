@@ -1,4 +1,5 @@
 "use client";
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import { reportedNumber } from "@/lib/order-diagnostics";
 import { InlineSkeleton } from "@/components/loading-skeletons";
 
@@ -44,7 +45,6 @@ import { OrderTokenLabel as OrderTokenName } from "@/components/orders-overview/
 import {
   latestOrderError,
   compactTokenAmount,
-  compactOrderType,
   orderListMessage,
   orderSummaryHeading,
   reportedTime,
@@ -53,6 +53,8 @@ import {
   conciseOrderMessage,
   isZeroOutputLimit,
   parseOutputShortfall,
+  chunkOutputShortfall,
+  failedOutputComparison,
   type OutputShortfall,
 } from "./order-presentation";
 import {
@@ -205,69 +207,60 @@ function OutputShortfallAmounts({
   chainId?: number;
 }) {
   const token = { address, chainId };
-  const { data, isLoading } = useToken(address, chainId);
+  const userShortfall =
+    BigInt(amounts.orderMinimum) - BigInt(amounts.availableAfterFees);
   return (
     <section
       aria-label="Output shortfall"
       className="space-y-3 rounded-lg bg-background/40 p-4 text-sm text-foreground"
     >
       <p className="font-medium">Swap output is below the required minimum</p>
-      {isLoading ? (
-        <InlineSkeleton
-          label="Loading output amounts"
-          className="h-16 w-full"
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3 [&_dd]:text-base">
+        <TokenAmount
+          {...token}
+          raw={amounts.orderMinimum}
+          label="User minimum"
         />
-      ) : tokenUnits(amounts.balance, data?.decimals) === undefined ? (
-        <p className="text-sm text-muted-foreground">
-          Token details are unavailable. Original amounts are available in the
-          reason details.
-        </p>
-      ) : (
-        <>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3 [&_dd]:text-base">
-            <TokenAmount
-              {...token}
-              raw={amounts.executionMinimum}
-              label="Minimum to receive"
-            />
-            <TokenAmount
-              {...token}
-              raw={amounts.availableAfterFees}
-              label="Available after fees"
-            />
-            <TokenAmount
-              {...token}
-              raw={amounts.shortfall}
-              label="Shortfall incl. fees"
-            />
-          </dl>
-          <dl className="grid gap-x-6 gap-y-3 border-t border-border/60 pt-3 sm:grid-cols-3">
-            <TokenAmount
-              {...token}
-              raw={amounts.balance}
-              label="Swap output before fees"
-            />
-            <TokenAmount {...token} raw={amounts.fees} label="Execution fees" />
-            <TokenAmount
-              {...token}
-              raw={amounts.required}
-              label="Total required incl. fees"
-            />
-            {BigInt(amounts.executionMinimum) >
-              BigInt(amounts.orderMinimum) && (
-              <TokenAmount
-                {...token}
-                raw={amounts.orderMinimum}
-                label="Order minimum before execution adjustment"
-              />
-            )}
-          </dl>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Available output is the reported swap balance minus fees, not an
-            amount received.
-          </p>
-        </>
-      )}
+        <TokenAmount
+          {...token}
+          raw={amounts.availableAfterFees}
+          label="Available after fees"
+        />
+        <TokenAmount
+          {...token}
+          raw={userShortfall > BigInt(0) ? userShortfall.toString() : "0"}
+          label="Shortfall from user minimum"
+        />
+      </dl>
+      <dl className="grid gap-x-6 gap-y-3 border-t border-border/60 pt-3 sm:grid-cols-3">
+        <TokenAmount
+          {...token}
+          raw={amounts.balance}
+          label="Swap output before fees"
+        />
+        <TokenAmount
+          {...token}
+          raw={amounts.shortfall}
+          label="Shortfall incl. fees"
+        />
+        <TokenAmount {...token} raw={amounts.fees} label="Execution fees" />
+        <TokenAmount
+          {...token}
+          raw={amounts.required}
+          label="Total required incl. fees"
+        />
+        {BigInt(amounts.executionMinimum) > BigInt(amounts.orderMinimum) && (
+          <TokenAmount
+            {...token}
+            raw={amounts.executionMinimum}
+            label="Adjusted execution minimum"
+          />
+        )}
+      </dl>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Available output is the reported swap balance minus fees, not an amount
+        received.
+      </p>
     </section>
   );
 }
@@ -316,7 +309,7 @@ export function OrderIdentity({
               <span>{appName}</span>
             )}
             <span className="text-xs text-muted-foreground">
-              {compactOrderType(full.metadata.orderType)}
+              {getSpotOrderCategory(full) || "—"}
             </span>
           </div>
         </div>
@@ -876,7 +869,15 @@ function ChunkRecord({ chunk, full }: { chunk: OrderChunk; full: Order }) {
   const failed = isExecutionErrorChunk(chunk);
   const succeeded = /^success$/i.test(chunk.status);
   const message = chunkReason(chunk);
-  const outputShortfall = parseOutputShortfall(message ?? "");
+  const outputShortfall = chunkOutputShortfall(chunk);
+  const comparison =
+    failed && !outputShortfall
+      ? failedOutputComparison(chunk, full)
+      : undefined;
+  const token = {
+    address: chunk.outToken || full.order.witness.output.token,
+    chainId,
+  };
   const { data: outputToken } = useToken(
     chunk.outToken || full.order.witness.output.token,
     chainId,
@@ -935,6 +936,33 @@ function ChunkRecord({ chunk, full }: { chunk: OrderChunk; full: Order }) {
             <span className="min-w-0">{readableMessage}</span>
           </p>
         ) : null}
+        {comparison && (
+          <dl
+            aria-label="Failed attempt output"
+            className="grid gap-x-6 gap-y-3 rounded-lg bg-background/40 p-4 sm:grid-cols-3"
+          >
+            {(
+              [
+                [comparison.minimumLabel, comparison.minimum],
+                [comparison.outputLabel, comparison.available],
+                [comparison.differenceLabel, comparison.difference],
+              ] as const
+            ).map(([label, value]) =>
+              comparison.decimalAmounts ? (
+                <div key={label}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-1.5 break-all font-medium tabular-nums">
+                    {value === undefined
+                      ? "Not reported"
+                      : `${value} ${outputToken?.symbol || "tokens"}`}
+                  </dd>
+                </div>
+              ) : (
+                <TokenAmount key={label} {...token} label={label} raw={value} />
+              ),
+            )}
+          </dl>
+        )}
         <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">Reported due time</dt>

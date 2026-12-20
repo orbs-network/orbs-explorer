@@ -68,7 +68,7 @@ export function spotOverviewOrdersQueryOptions(
   const normalized = normalizeSpotHistoryScope(scope);
   return queryOptions({
     queryKey: [REACT_QUERY_KEYS.spotOrders, "overview", normalized],
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }) => {
       const start = normalized.days
         ? Date.now() - normalized.days * 86_400_000
         : undefined;
@@ -76,7 +76,23 @@ export function spotOverviewOrdersQueryOptions(
         start === undefined
           ? normalized.fromTimestamp
           : Math.max(start, normalized.fromTimestamp ?? -Infinity);
-      return getSpotOrdersForScope({ ...normalized, fromTimestamp, signal });
+      const started = performance.now();
+      let outcome = "error";
+      try {
+        const orders = await getSpotOrdersForScope({
+          ...normalized,
+          fromTimestamp,
+          signal,
+        });
+        outcome = "success";
+        return orders;
+      } finally {
+        if (typeof window !== "undefined")
+          performance.measure(
+            "ops.spot.history." + (signal.aborted ? "cancelled" : outcome),
+            { start: started, end: performance.now() },
+          );
+      }
     },
     staleTime: SNAPSHOT_FRESH_TIME,
     gcTime: SNAPSHOT_CACHE_TIME,

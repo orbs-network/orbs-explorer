@@ -1,3 +1,8 @@
+import { formatUnits, parseUnits } from "viem";
+import {
+  getSpotOrderLimitPrice,
+  parseChunkDescription,
+} from "@orbs/domain/twap/utils";
 import { getTargetDifferenceLabel } from "@orbs/domain/activity/order-condition";
 import type { ListOrder, Order, OrderChunk } from "@orbs/domain/twap/types";
 import { getOverviewOrderStatus } from "@orbs/domain/twap/utils/orders-overview";
@@ -66,22 +71,6 @@ export function orderRowStatus(order: ListOrder): string {
     /\bwaiting\b|\bprice\b[^.\n]*\b(?:condition|target)\b/i.test(value ?? ""),
   );
   return waitingState || waitingReason ? "Active · waiting" : "Active";
-}
-
-export function compactOrderType(value: string | undefined): string {
-  const raw = value?.trim();
-  if (!raw) return "—";
-  const normalized = raw.toLowerCase().replace(/[_-]/g, " ");
-  if (/twap/.test(normalized)) {
-    if (/take\s*profit|\btp\b/.test(normalized)) return "TWAP · take profit";
-    if (/stop\s*loss|\bsl\b/.test(normalized)) return "TWAP · stop loss";
-    return "TWAP";
-  }
-  if (/^market(?: order)?$/.test(normalized)) return "Market";
-  if (/limit/.test(normalized)) return "Limit";
-  if (/take\s*profit/.test(normalized)) return "Take profit";
-  if (/stop\s*loss/.test(normalized)) return "Stop loss";
-  return raw;
 }
 
 export function compactOrderNetwork(chainId: number | undefined): {
@@ -191,6 +180,100 @@ export function parseOutputShortfall(
       : BigInt(0)
     ).toString(),
     shortfall: (requiredValue - balanceValue).toString(),
+  };
+}
+
+export function chunkOutputShortfall(
+  chunk: OrderChunk,
+): OutputShortfall | undefined {
+  for (const reason of [
+    chunk.description,
+    chunk.extraTitleTranslated,
+    chunk.extraTitle,
+  ]) {
+    if (!reason) continue;
+    const decoded = parseChunkDescription(reason);
+    const amounts =
+      parseOutputShortfall(reason) ??
+      (decoded.type === "error"
+        ? parseOutputShortfall(decoded.text)
+        : undefined);
+    if (amounts) return amounts;
+  }
+}
+
+export function failedOutputComparison(chunk: OrderChunk, full: Order) {
+  const output = full.order.witness.output;
+  const sameToken =
+    !chunk.outToken ||
+    chunk.outToken.toLowerCase() === output.token?.toLowerCase();
+  const orderMinimum =
+    sameToken && /^\d+$/.test(output.limit)
+      ? getSpotOrderLimitPrice(full)
+      : undefined;
+  // The service appends the exact quote and target in output-token base units.
+  const priceCheck = [
+    chunk.description,
+    chunk.extraTitleTranslated,
+    chunk.extraTitle,
+  ]
+    .map((reason) =>
+      reason?.match(
+        /Price can't meet condition:\s*expected ([\d,]+(?:\.\d+)?),\s*got ([\d,]+(?:\.\d+)?)(?:\s*\((\d+)\s+vs\.?\s+(\d+)\))?/i,
+      ),
+    )
+    .find((match) => match);
+  const decimalAmounts = Boolean(priceCheck && !priceCheck[3]);
+  const minimum =
+    priceCheck?.[4] ??
+    priceCheck?.[1].replaceAll(",", "") ??
+    orderMinimum ??
+    chunk.minOut;
+  const solverOutput = chunk.solverReportedOutput?.outputAmount;
+  const hasQuote = /^\d+$/.test(solverOutput ?? "");
+  const available =
+    priceCheck?.[3] ??
+    priceCheck?.[2].replaceAll(",", "") ??
+    (hasQuote ? solverOutput : chunk.outAmount);
+  const precision = decimalAmounts
+    ? Math.max(
+        minimum?.split(".")[1]?.length ?? 0,
+        available?.split(".")[1]?.length ?? 0,
+      )
+    : 0;
+  const validAmount = decimalAmounts ? /^\d+(?:\.\d+)?$/ : /^\d+$/;
+  const delta =
+    minimum &&
+    available &&
+    precision <= 255 &&
+    validAmount.test(minimum) &&
+    validAmount.test(available)
+      ? parseUnits(available, precision) - parseUnits(minimum, precision)
+      : undefined;
+  return {
+    decimalAmounts,
+    minimum,
+    minimumLabel: priceCheck
+      ? "Minimum at price check"
+      : orderMinimum === undefined
+        ? "Trade minimum"
+        : "User minimum",
+    available,
+    outputLabel: priceCheck
+      ? "Quoted output"
+      : hasQuote
+        ? "Solver quote"
+        : "Reported output",
+    difference:
+      delta === undefined
+        ? undefined
+        : formatUnits(delta < BigInt(0) ? -delta : delta, precision),
+    differenceLabel:
+      delta === undefined || delta === BigInt(0)
+        ? "Difference"
+        : delta < BigInt(0)
+          ? "Below minimum"
+          : "Above minimum",
   };
 }
 

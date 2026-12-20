@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSpotOverview } from "../apps/ops/src/lib/overview-data";
-import { PARTNERS } from "../packages/domain/src/partners";
 import type { ListOrder, SpotConfig } from "../packages/domain/src/twap/types";
 
 const updatedAt = Date.parse("2026-10-20T12:00:00Z");
@@ -29,18 +28,14 @@ function order(adapter: string, timestamp = "2026-10-20T10:00:00Z"): ListOrder {
   } as ListOrder;
 }
 
-test("overview shows every registered and configured partner even without orders", () => {
+test("overview shows every configured partner even without orders", () => {
   const view = buildSpotOverview({ allOrders: [], config, updatedAt });
-  for (const partner of PARTNERS) {
-    assert.ok(
-      view.partnerCards.some((card) => card.partnerId === partner.id),
-      partner.name,
-    );
-    assert.ok(
-      view.partnerOptions.some((option) => option.value === partner.id),
-      partner.name,
-    );
-  }
+  assert.deepEqual(view.partnerOptions.map((option) => option.label).sort(), [
+    "dragon",
+    "newapp",
+    "quickswap",
+    "spooky",
+  ]);
   assert.ok(view.partnerCards.some((card) => card.partnerId === "newapp"));
   assert.equal(
     view.partnerCards.filter((card) => card.partnerId === "spookyswap").length,
@@ -119,13 +114,13 @@ test("network and partner filters limit cards to matching partners while support
   assert.equal(partner.orders.length, 1);
 });
 
-test("partners stay visible without config and unidentified historical apps remain represented", () => {
+test("unidentified historical apps remain visible without config", () => {
   const view = buildSpotOverview({
     allOrders: [order("unknown-adapter")],
     config: null,
     updatedAt,
   });
-  assert.equal(view.partnerCards.length, PARTNERS.length + 1);
+  assert.equal(view.partnerCards.length, 1);
   assert.equal(view.partnerCards[0].partnerId, "adapter-unknown-adapter");
   assert.equal(view.partnerCards[0].chains[0].orders.length, 1);
   assert.equal(
@@ -141,7 +136,7 @@ test("old unidentified adapters do not add empty cards to the known partner rost
     updatedAt,
     days: 7,
   });
-  assert.equal(view.partnerCards.length, PARTNERS.length);
+  assert.equal(view.partnerCards.length, 0);
   assert.equal(view.orders.length, 0);
 });
 
@@ -217,7 +212,9 @@ test("an unidentified adapter filter does not become a known app on a different 
   );
   const identifiedNetwork = buildSpotOverview({ ...shared, chainIds: ["137"] });
   assert.deepEqual(identifiedNetwork.orders, []);
-  assert.deepEqual(identifiedNetwork.selectedPartnerIds, [`adapter-${adapter}`]);
+  assert.deepEqual(identifiedNetwork.selectedPartnerIds, [
+    `adapter-${adapter}`,
+  ]);
   assert.deepEqual(identifiedNetwork.partnerCards, []);
 });
 
@@ -259,7 +256,7 @@ test("missing and non-string adapters remain inspectable under a readable uniden
   )!;
   assert.equal(
     unidentified.partnerName,
-    "Unidentified app (address not provided)",
+    "Address not provided",
   );
   assert.deepEqual(unidentified.chains[0].orders, records);
 });
@@ -316,14 +313,14 @@ test("historical and current Blackhole adapters form one named partner and share
   assert.equal(view.partnerCards.length, 1);
   const card = view.partnerCards[0];
   assert.equal(card.partnerId, "blackhole");
-  assert.equal(card.partnerName, "Blackhole");
+  assert.equal(card.partnerName, "blackhole");
   assert.equal(card.chains.length, 1);
   assert.equal(card.chains[0].stats.totalOrders, 2);
   assert.equal(card.chains[0].stats.totalUsd, 20);
   assert.deepEqual(view.orders, allOrders.slice(0, 2));
   assert.deepEqual(
     view.partnerOptions.filter((option) => option.value === "blackhole"),
-    [{ value: "blackhole", label: "Blackhole" }],
+    [{ value: "blackhole", label: "blackhole" }],
   );
   assert.ok(
     !view.partnerOptions.some((option) =>
@@ -346,7 +343,7 @@ test("an old known deployment retains a named zero-activity partner in a recent 
   assert.equal(view.orders.length, 0);
   assert.deepEqual(
     view.partnerCards.map((card) => [card.partnerId, card.partnerName]),
-    [["blackhole", "Blackhole"]],
+    [["blackhole", "blackhole"]],
   );
   assert.equal(view.partnerCards[0].chains[0].chainId, 43114);
   assert.equal(view.partnerCards[0].chains[0].stats.totalOrders, 0);
@@ -394,13 +391,13 @@ test("reused addresses resolve per network while orders without a network stay u
     (card) => card.partnerId === `adapter-${sharedAdapter}`,
   )!;
 
-  assert.equal(quick.partnerName, "Quickswap");
+  assert.equal(quick.partnerName, "quick");
   assert.equal(quick.chains[0].chainId, 137);
   assert.deepEqual(quick.chains[0].orders, [allOrders[0]]);
   assert.equal(ramses.partnerName, "Ramses");
   assert.equal(ramses.chains[0].chainId, 42161);
   assert.deepEqual(ramses.chains[0].orders, [allOrders[1]]);
-  assert.match(unidentified.partnerName, /^Unidentified app \(/);
+  assert.equal(unidentified.partnerName, "0x2222…2222");
   assert.equal(unidentified.chains[0].chainId, 0);
   assert.deepEqual(unidentified.chains[0].orders, [allOrders[2]]);
   assert.equal(
@@ -440,11 +437,31 @@ test("an adapter absent from configuration and service metadata stays unidentifi
     unknown.partnerId,
     `adapter-${unknownOrder.exchangeAdapter.toLowerCase()}`,
   );
-  assert.equal(unknown.partnerName, "Unidentified app (0x9999…9999)");
+  assert.equal(unknown.partnerName, "0x9999…9999");
   assert.deepEqual(unknown.chains[0].orders, [unknownOrder]);
   assert.ok(
     view.partnerCards
       .filter((card) => card.partnerId !== unknown.partnerId)
       .every((card) => card.chains.every((chain) => !chain.orders.length)),
+  );
+});
+
+test("an adapter bookmark on an unlisted network resolves through the universal DEX key", () => {
+  const adapter = "0xfc32f288aE7EBa1884dB6850660a19A387064fF0";
+  const config = {
+    "*": { dex: { quick: { adapter, type: "universal", fee: adapter } } },
+  };
+  const record = networkOrder(adapter.toLowerCase(), 30);
+  const view = buildSpotOverview({
+    allOrders: [record],
+    config,
+    updatedAt,
+    chainIds: ["30"],
+    partnerIds: [`adapter-${adapter.toLowerCase()}`],
+  });
+  assert.deepEqual(view.orders, [record]);
+  assert.deepEqual(
+    view.partnerCards.map((card) => card.partnerName),
+    ["quick"],
   );
 });

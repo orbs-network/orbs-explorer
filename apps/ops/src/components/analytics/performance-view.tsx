@@ -16,6 +16,7 @@ import {
   formatOrderUsd,
   formatShare,
 } from "@/components/orders-overview/overview-display";
+import { FailurePatterns } from "./failure-patterns";
 import { CohortTable } from "./cohort-table";
 import { inspectClass } from "./analytics-labels";
 import { ViewTabs } from "@/components/view-tabs";
@@ -256,6 +257,11 @@ export function PerformanceView() {
           value: "networks",
           label: "Networks",
           content: <ComparePerformance by="networks" />,
+        },
+        {
+          value: "failures",
+          label: "Failure patterns",
+          content: <FailurePatterns />,
         },
         { value: "sizes", label: "Order sizes", content: <OrderSizes /> },
         {

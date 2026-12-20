@@ -1,3 +1,4 @@
+import { countSessions, type SessionSteps } from "./portal-funnel";
 import { ELASTIC_ENDPOINT } from "@orbs/domain/consts";
 import { pageSize, type PortalFilters } from "./portal-filters";
 const exact = (field: string, value: string) => ({
@@ -73,13 +74,17 @@ interface Aggregations {
   daily: { buckets: Daily[] };
   payments: { buckets: Record<string, Count> };
 }
-async function search<T>(body: object): Promise<T> {
+async function search<T>(
+  signal: AbortSignal | undefined,
+  body: object,
+): Promise<T> {
+  const timeout = AbortSignal.timeout(12000);
   const response = await fetch(
     ELASTIC_ENDPOINT + "/orbs-partner-portal.*/_search",
     {
       method: "POST",
       cache: "no-store",
-      signal: AbortSignal.timeout(12000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ timeout: "10s", ...body }),
     },
@@ -95,7 +100,7 @@ async function search<T>(body: object): Promise<T> {
   return result;
 }
 type PaymentTotal = { transactions: number; usdc: number; withAmount: number };
-async function confirmedPayments(filter: object[]) {
+async function confirmedPayments(filter: object[], signal?: AbortSignal) {
   const totals: Record<string, PaymentTotal> = {
     spot: { transactions: 0, usdc: 0, withAmount: 0 },
     perps: { transactions: 0, usdc: 0, withAmount: 0 },
@@ -113,7 +118,7 @@ async function confirmedPayments(filter: object[]) {
           }[];
         };
       };
-    } = await search({
+    } = await search(signal, {
       size: 0,
       query: {
         bool: {
@@ -158,7 +163,63 @@ async function confirmedPayments(filter: object[]) {
   } while (after);
   return totals;
 }
-export async function getPortalAnalytics(filters: PortalFilters) {
+async function sessionFunnel(filter: object[], signal?: AbortSignal) {
+  const totals = { visits: 0, attempts: 0, successes: 0 };
+  let after: Record<string, string> | undefined;
+  const step = (name: string, metric: "min" | "max") => ({
+    filter: event(name),
+    aggs: { step: { [metric]: { field: "storyStep" } } },
+  });
+  do {
+    const result: {
+      aggregations: {
+        sessions: {
+          after_key?: Record<string, string>;
+          buckets: SessionSteps[];
+        };
+      };
+    } = await search(signal, {
+      size: 0,
+      query: {
+        bool: {
+          filter: [
+            ...filter,
+            any(
+              event("app-visit"),
+              event("deposit-step-submit-request"),
+              event("submission-success"),
+            ),
+          ],
+        },
+      },
+      aggs: {
+        sessions: {
+          composite: {
+            size: 1000,
+            after,
+            sources: [{ session: { terms: { field: "sessionId.keyword" } } }],
+          },
+          aggs: {
+            visit: step("app-visit", "min"),
+            attempt: step("deposit-step-submit-request", "min"),
+            success: step("submission-success", "max"),
+          },
+        },
+      },
+    });
+    const batch = result.aggregations.sessions;
+    const counts = countSessions(batch.buckets);
+    totals.visits += counts.visits;
+    totals.attempts += counts.attempts;
+    totals.successes += counts.successes;
+    after = batch.buckets.length === 1000 ? batch.after_key : undefined;
+  } while (after);
+  return totals;
+}
+export async function getPortalAnalytics(
+  filters: PortalFilters,
+  signal?: AbortSignal,
+) {
   const end = Date.now(),
     today = new Date(end).setUTCHours(0, 0, 0, 0),
     start = today - (Number(filters.days) - 1) * 86400000;
@@ -210,7 +271,7 @@ export async function getPortalAnalytics(filters: PortalFilters) {
     attempts: count("deposit-step-submit-request"),
     successes: count("submission-success"),
   };
-  const [data, confirmed] = await Promise.all([
+  const [data, confirmed, funnel] = await Promise.all([
     search<{
       hits: {
         total: { value: number };
@@ -221,7 +282,7 @@ export async function getPortalAnalytics(filters: PortalFilters) {
         }[];
       };
       aggregations: Aggregations;
-    }>({
+    }>(signal, {
       size: pageSize,
       from: (filters.page - 1) * pageSize,
       _source: fields,
@@ -292,11 +353,16 @@ export async function getPortalAnalytics(filters: PortalFilters) {
         },
       },
     }),
-    confirmedPayments(filter),
+    confirmedPayments(filter, signal),
+    filter.length === 1
+      ? sessionFunnel(filter, signal).catch(() => null)
+      : undefined,
   ]);
   return {
     ...data.aggregations,
     confirmed,
+    funnel,
+    end,
     total: data.hits.total.value,
     events: data.hits.hits,
   };

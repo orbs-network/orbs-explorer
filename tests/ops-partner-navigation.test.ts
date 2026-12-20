@@ -3,8 +3,7 @@ import { test } from "node:test";
 import { buildSpotOverview } from "../apps/ops/src/lib/overview-data";
 import type { ListOrder, SpotConfig } from "../packages/domain/src/twap/types";
 import {
-  PARTNER_TABS,
-  PARTNER_VIEWS,
+  partnerSectionHref,
   getPartnerView,
   legacyPartnerOrdersHref,
   globalScopeHref,
@@ -27,27 +26,28 @@ test("24-hour period persists between global and partner views", () => {
   }
 });
 
-test("partner tabs start with Orders and retain Overview", () => {
-  assert.deepEqual(
-    PARTNER_TABS.map((tab) => tab.value),
-    ["orders", "overview"],
-  );
-  const views = PARTNER_TABS.flatMap((tab) => [...tab.views]);
-  const visible = PARTNER_VIEWS;
-  assert.equal(views.length, visible.length);
-  assert.equal(new Set(views).size, views.length);
-  assert.deepEqual(new Set(views), new Set(visible.map((view) => view.value)));
-  assert.equal(PARTNER_TABS[0].views[0], "orders");
-  for (const tab of PARTNER_TABS) {
-    for (const view of tab.views) {
-      const url = new URL(
-        partnerHref("sushiswap", "period=30&chain_id=42161", view),
-        "https://ops.example",
-      );
-      assert.equal(getPartnerView(url.searchParams.get("view")), view);
-      assert.equal(url.searchParams.get("period"), "30");
-      assert.equal(url.searchParams.get("chain_id"), "42161");
-    }
+test("partner sections preserve scope and drop product-specific filters", () => {
+  for (const section of ["overview", "spot", "twap", "liquidityHub"] as const) {
+    const url = new URL(
+      partnerSectionHref(
+        "swapx",
+        "period=30&chain_id=146&order_status=active&product=twap&table_page_twap_orders=2",
+        section,
+      ),
+      "https://ops.example",
+    );
+    assert.equal(url.searchParams.get("period"), "30");
+    assert.equal(url.searchParams.get("chain_id"), "146");
+    assert.equal(
+      url.searchParams.get("view"),
+      section === "overview" ? "overview" : "orders",
+    );
+    assert.equal(
+      url.searchParams.get("product"),
+      section === "twap" || section === "liquidityHub" ? section : null,
+    );
+    assert.equal(url.searchParams.has("order_status"), false);
+    assert.equal(url.searchParams.has("table_page_twap_orders"), false);
   }
 });
 
@@ -218,11 +218,11 @@ test("partner review and chart selections keep their exact cohort inside the Ord
     assert.equal(url.searchParams.has(key), false);
 });
 
-test("missing and invalid partner views default to Orders, preserving explicit Overview and legacy views", () => {
-  assert.equal(getPartnerView("unknown"), "orders");
-  assert.equal(getPartnerView("HEALTH"), "orders");
-  assert.equal(getPartnerView(null), "orders");
-  assert.equal(getPartnerView(), "orders");
+test("missing and invalid partner views default to Overview, preserving explicit Orders and legacy views", () => {
+  assert.equal(getPartnerView("unknown"), "overview");
+  assert.equal(getPartnerView("HEALTH"), "overview");
+  assert.equal(getPartnerView(null), "overview");
+  assert.equal(getPartnerView(), "overview");
   assert.equal(getPartnerView("overview"), "overview");
   assert.equal(getPartnerView("orders"), "orders");
   assert.equal(getPartnerView("charts"), "overview");

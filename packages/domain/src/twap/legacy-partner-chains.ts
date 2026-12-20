@@ -1,0 +1,26 @@
+// Client-side network list, checked against @orbs-network/twap-sdk Configs in tests.
+// Both order-sink versions serve Spot, including its scheduled orders.
+export const LEGACY_TWAP_PARTNER_CHAINS = {
+  spookyswap: [250, 146],
+  quickswap: [137, 8453],
+  chronos: [42161],
+  baseswap: [8453],
+  arbidex: [42161],
+  thena: [56],
+  pancakeswap: [56, 42161, 8453, 59144],
+  lynex: [59144],
+  syncswap: [324],
+  retro: [137],
+  sushiswap: [42161, 8453, 1, 747474],
+  dragonswap: [1329],
+  teaFi: [137],
+  sparkdex: [14],
+  ramses: [42161],
+  swapx: [146],
+  h2finance: [388],
+  shadow: [146],
+  kodiak: [80094],
+  omni: [8453, 42161],
+  blackhole: [43114],
+  newera: [56],
+};

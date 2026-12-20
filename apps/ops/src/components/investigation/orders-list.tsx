@@ -1,5 +1,6 @@
 "use client";
 
+import { getSpotOrderCategory } from "@orbs/domain/twap/order-category";
 import {
   useDeferredValue,
   useEffect,
@@ -8,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { BackButton } from "@/components/back-button";
 import {
   readOrderSelection,
   selectionOrders,
@@ -210,12 +211,7 @@ export function OrdersList({
                 : "Return to the analysis and select the count again, or clear the selection."}
             </p>
             {selection && (
-              <Link
-                href={selection.origin}
-                className="mt-2 inline-block rounded-sm text-xs text-link hover:underline"
-              >
-                Back to analysis
-              </Link>
+              <BackButton label="analysis" fallbackHref={selection.origin} />
             )}
           </div>
           <Button variant="outline" size="sm" onClick={clearSelection}>
@@ -235,7 +231,7 @@ export function OrdersList({
             available records.
           </p>
         )}
-      <div className="space-y-3 bg-background py-1">
+      <div className="space-y-3 py-1">
         {!embedded && (
           <div
             className={
@@ -252,7 +248,7 @@ export function OrdersList({
               orderTypes={[
                 ...new Set(
                   orders.map(
-                    (order) => order.metadata.orderType?.trim() || "unreported",
+                    (order) => getSpotOrderCategory(order) || "unreported",
                   ),
                 ),
               ].sort()}
@@ -292,10 +288,19 @@ export function OrdersList({
               <span>Matching totals unavailable</span>
             ) : (
               <>
-                <strong className="font-medium text-foreground">
-                  {results.length.toLocaleString()} matching{" "}
-                  {results.length === 1 ? "order" : "orders"}
-                </strong>
+                {embedded ? (
+                  <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                    Spot orders{" "}
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                      {results.length.toLocaleString()}
+                    </span>
+                  </h2>
+                ) : (
+                  <strong className="font-medium text-foreground">
+                    {results.length.toLocaleString()} matching{" "}
+                    {results.length === 1 ? "order" : "orders"}
+                  </strong>
+                )}
                 <span
                   title={`${value.reported}/${results.length} matching orders report valid USD`}
                 >
@@ -355,6 +360,7 @@ export function OrdersList({
       ) : results.length ? (
         <OrdersTable
           orders={results}
+          showApp={!embedded}
           partners={names}
           sort={filters.sort}
           onSort={(sort) => setFilters((previous) => ({ ...previous, sort }))}

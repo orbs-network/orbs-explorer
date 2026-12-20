@@ -57,8 +57,8 @@ export function ViewNavigation({
       onValueChange={(href) => router.push(href, { scroll: false })}
       className="gap-0"
     >
-      <header className="border-b border-border bg-navigation">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-6">
+      <header className="border-b border-border/60 bg-navigation">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-8">
           {brand}
           {sections.length > 0 && (
             <nav
@@ -66,7 +66,7 @@ export function ViewNavigation({
               className="order-3 col-span-2 min-w-0 border-t border-border/60 lg:order-none lg:col-span-1 lg:border-0"
             >
               <ul
-                className="grid gap-1 py-1 lg:flex"
+                className="grid gap-1 lg:flex lg:gap-6"
                 style={{
                   gridTemplateColumns: `repeat(${sections.length}, minmax(0, 1fr))`,
                 }}
@@ -87,9 +87,9 @@ export function ViewNavigation({
                             : undefined
                         }
                         className={cn(
-                          "flex min-h-11 items-center justify-center rounded-md px-1 text-xs transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:px-3 sm:text-sm lg:min-h-8",
+                          "relative flex min-h-11 items-center justify-center px-1 text-xs font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:text-sm lg:min-h-16",
                           section.active
-                            ? "bg-foreground font-semibold text-background hover:bg-foreground/90 hover:text-background"
+                            ? "font-semibold text-foreground after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-t-full after:bg-link"
                             : "text-muted-foreground",
                         )}
                       >
@@ -101,7 +101,7 @@ export function ViewNavigation({
               </ul>
             </nav>
           )}
-          <div className="col-start-2 row-start-1 flex min-h-14 items-center justify-end gap-1 lg:col-start-3">
+          <div className="col-start-2 row-start-1 flex min-h-14 items-center justify-end gap-0.5 text-muted-foreground sm:gap-1 lg:col-start-3 lg:min-h-16">
             {actions}
           </div>
         </div>
