@@ -42,7 +42,7 @@ async function proxyRequest(
         : post || setups
           ? "/api/ops/" + endpoint
           : "/api/" + endpoint,
-      process.env.PARTNER_PORTAL_URL,
+      process.env.PARTNER_PORTAL_URL?.trim() || "https://launch.orbs.network",
     );
     if (
       target.protocol !== "https:" &&

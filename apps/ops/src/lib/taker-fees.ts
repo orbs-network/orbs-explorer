@@ -1,8 +1,8 @@
 import { canonicalPartnerId } from "@orbs/domain/partners";
 import { getChainName } from "@orbs/domain/utils/utils";
 
-// orbs-network/twap-bidder 91bc886c7c711a889707ccee87b99a3130b08f4c
-// Resolved metadata.base.json.js with Spot 2.14.0 and TWAP 2.8.0.
+// orbs-network/twap-bidder cf5275fde95e37c495110a1fffd1e9af981b3c1b
+// Resolved metadata.base.json.js with Spot 2.16.0 and TWAP 2.8.0.
 // Percent units. Only safo and backup select Spot and legacy TWAP respectively.
 const universal = [
   1, 10, 14, 56, 130, 137, 143, 146, 999, 1329, 4326, 4663, 5000, 8453, 9745,
@@ -40,6 +40,7 @@ export const takerFees: Record<string, Fee> = {
   katana: { percent: 0, spot: [747474] },
   kinetix: { percent: 0, disabled: [2222] },
   kodiak: { percent: 0.17, spot: [80094, 4663], twap: [80094] },
+  launch: { percent: 0, spot: universal },
   listed: { percent: 0.25, spot: [4663] },
   lynex: { percent: 0.25, spot: [59144], twap: [59144] },
   nami: { percent: 0.25, spot: universal },

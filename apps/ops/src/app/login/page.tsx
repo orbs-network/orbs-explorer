@@ -11,9 +11,9 @@ import { StaffSignIn } from "@/components/staff-sign-in";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ returnTo?: string | string[] }>;
+  searchParams: Promise<{ returnTo?: string | string[]; error?: string }>;
 }) {
-  const { returnTo } = await searchParams;
+  const { returnTo, error } = await searchParams;
   const destination = staffReturnPath(returnTo);
   const portal = isPortalPath(destination);
   if (await (portal ? getPortalUser() : getStaffUser())) redirect(destination);
@@ -34,6 +34,12 @@ export default async function LoginPage({
             operations miniapps.
           </p>
         </div>
+        {error === "google" && (
+          <p role="alert" className="text-sm text-destructive">
+            Sign-in failed. Allow cookies and try again with your @
+            {getStaffDomain()} Google account.
+          </p>
+        )}
         {isAuthConfigured() ? (
           <StaffSignIn
             clientId={getGoogleClientId()}

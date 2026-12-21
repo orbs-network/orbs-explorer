@@ -20,7 +20,7 @@ Open the **Partner Portal** dashboard in Ops to review setups, inspect workspace
 
 Open **Payment lookup** at `/partner-portal/payments` in Ops and enter the paying wallet to check Spot and Perps on Arbitrum One. Each verified payment includes an Arbiscan link and a downloadable JSON receipt. The signed-in browser calls `POST /api/portal-admin/payments` with `{ address }`. Use `GET /api/portal-admin/setups` for the full setup list, including pending reviews.
 
-Set `PARTNER_PORTAL_URL` on Ops to the portal origin and configure the same dedicated `PARTNER_PORTAL_ADMIN_TOKEN` (32 or more random characters) on both servers. Set `OPS_ADMIN_URL` on the portal to the Ops origin that staff use to sign grants. Configure `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` on Ops for WalletConnect. Deploy both applications together for the admin cutover.
+Ops defaults to `https://launch.orbs.network`. Set `PARTNER_PORTAL_URL` only to override it, for example with `http://127.0.0.1:3011` during local development. Configure the same dedicated `PARTNER_PORTAL_ADMIN_TOKEN` (32 or more random characters) on both servers. Set `OPS_ADMIN_URL` on the portal to the Ops origin that staff use to sign grants. Configure `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` on Ops for WalletConnect. Deploy both applications together for the admin cutover.
 
 ## Local development
 
@@ -357,8 +357,10 @@ Configure these variables in **ops**, separately for Preview and Production:
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`: Google OAuth web client. Add the actual ops
   deployment domain and `http://localhost:3004` to its authorized JavaScript
   origins. Also add `http://localhost` for local Google sign-in. Stable preview
-  domains simplify Google OAuth origin configuration. This flow uses a JavaScript
-  callback, so it does not need an OAuth redirect URI.
+  domains simplify Google OAuth origin configuration. Register each Ops origin
+  as an authorized redirect URI without a trailing slash
+  (e.g. `https://ops-spot.vercel.app` and `http://localhost:3004`). Google
+  submits the sign-in form to that address in the same tab.
 - `OPS_SESSION_SECRET`: independent random secret of at least 32 bytes; generate
   with `openssl rand -hex 32`. Changing it invalidates existing sessions.
 - `NEXT_PUBLIC_RPC_URL`: optional RPC proxy, also configurable independently in

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { googleRedirect } from "./lib/google-redirect";
 import { isPortalPath, staffLoginHref } from "./lib/login-path";
 import {
   readPortalSession,
@@ -12,6 +13,14 @@ import {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // The OAuth client has the Ops root registered as its redirect URI.
+  if (
+    pathname === "/" &&
+    request.method === "POST" &&
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ===
+      "application/x-www-form-urlencoded"
+  )
+    return googleRedirect(request);
   if (
     !TELEGRAM_ALERTS_ENABLED &&
     (pathname === "/api/cron/telegram-error-alerts" ||

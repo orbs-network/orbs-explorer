@@ -4,10 +4,13 @@ import { configuredFees, takerFees } from "../apps/ops/src/lib/taker-fees";
 
 test("pinned taker configuration includes universal and disabled DEXes", () => {
   const fees = Object.values(takerFees);
-  assert.equal(fees.length, 39);
+  assert.equal(fees.length, 40);
   assert.equal(fees.filter((f) => f.percent === 0.25).length, 22);
-  assert.equal(fees.filter((f) => f.percent === 0).length, 15);
-  assert.equal(fees.filter((f) => f.spot?.length === 21).length, 8);
+  assert.equal(fees.filter((f) => f.percent === 0).length, 16);
+  assert.equal(fees.filter((f) => f.spot?.length === 21).length, 9);
+  assert.deepEqual(takerFees.launch.spot, takerFees.quickswap.spot);
+  assert.deepEqual(configuredFees("launch", ["4663"]), ["Spot 0%"]);
+  assert.deepEqual(configuredFees("launch", [], "twap"), []);
   assert.deepEqual(configuredFees("quick", ["4663"]), ["Spot 0.25%"]);
   assert.deepEqual(configuredFees("quick", ["324"]), []);
   assert.deepEqual(configuredFees("pangolinDaas"), ["Disabled (0%)"]);

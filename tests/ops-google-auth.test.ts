@@ -1,3 +1,7 @@
+import { NextRequest } from "next/server";
+import { googleRedirect } from "../apps/ops/src/lib/google-redirect";
+import { readSessionToken, SESSION_COOKIE } from "../apps/ops/src/lib/session";
+import { proxy } from "../apps/ops/src/proxy";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import {
@@ -126,4 +130,51 @@ test("Google gate fails closed without its required configuration", (t) => {
   process.env.OPS_SESSION_SECRET = "test-secret-with-at-least-thirty-two-bytes";
   process.env.OPS_GOOGLE_DOMAIN = "not a domain";
   assert.equal(isAuthConfigured(), false);
+});
+
+test("Google redirect verifies the signed token and resumes an internal destination with a GET", async (t) => {
+  configure(t);
+  const google = await issuer();
+  const credential = await google.sign();
+  for (const [path, expected] of [
+    ["/perps?by_network=0", "/perps?by_network=0"],
+    ["//other.example", "/"],
+  ]) {
+    const request = new NextRequest("https://ops.example/", {
+      method: "POST",
+      headers: {
+        cookie: "g_csrf_token=valid; ops_return=" + encodeURIComponent(path),
+      },
+      body: new URLSearchParams({ credential, g_csrf_token: "valid" }),
+    });
+    const response = await googleRedirect(request, (token) =>
+      verifyGoogleCredential(token, google.keys),
+    );
+    assert.equal(response.status, 303);
+    assert.equal(
+      response.headers.get("location"),
+      "https://ops.example" + expected,
+    );
+    const session = response.cookies.get(SESSION_COOKIE);
+    assert.ok(session?.httpOnly);
+    assert.equal(
+      (await readSessionToken(session.value))?.email,
+      identity.email,
+    );
+  }
+});
+
+test("Google redirect rejects missing or mismatched CSRF cookies and invalid credentials", async (t) => {
+  configure(t);
+  for (const csrf of ["", "different", "valid"]) {
+    const request = new NextRequest("https://ops.example/", {
+      method: "POST",
+      headers: { cookie: "g_csrf_token=" + csrf },
+      body: new URLSearchParams({ credential: "bad", g_csrf_token: "valid" }),
+    });
+    const response = await proxy(request);
+    assert.equal(response.status, 303);
+    assert.match(response.headers.get("location")!, /\/login\?.*error=google/);
+    assert.equal(response.cookies.has(SESSION_COOKIE), false);
+  }
 });

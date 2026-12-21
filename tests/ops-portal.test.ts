@@ -247,4 +247,18 @@ test("Ops proxy derives identity from a signed session and forwards only the loo
   const limited = await call("payments", "POST");
   assert.equal(limited.status, 429);
   assert.doesNotMatch(await limited.text(), /secret/);
+
+  for (const value of [undefined, "", "  "]) {
+    if (value === undefined) delete process.env.PARTNER_PORTAL_URL;
+    else process.env.PARTNER_PORTAL_URL = value;
+    assert.equal((await call("setups", "GET")).status, 200);
+    assert.equal(
+      String(mock.mock.calls.at(-1)!.arguments[0]),
+      "https://launch.orbs.network/api/ops/setups",
+    );
+  }
+  process.env.PARTNER_PORTAL_URL = "invalid";
+  const before = mock.mock.callCount();
+  assert.equal((await call("setups", "GET")).status, 503);
+  assert.equal(mock.mock.callCount(), before);
 });
