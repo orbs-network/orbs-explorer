@@ -2,6 +2,7 @@ import { Configs, type Config } from "@orbs-network/twap-sdk";
 import { TWAP_ELASTIC_CLIENT_URL } from "@orbs/domain/consts";
 import { partnerOverride } from "@orbs/domain/partners";
 import { getSpotPartnerIdentity } from "@orbs/domain/twap/partner-catalog";
+import { partnerLogOrigin } from "./partner-log-origin";
 
 const aliases: Record<string, string> = {
   Sushi: "sushiswap",
@@ -35,10 +36,22 @@ const reactFields = [
 
 function latestReport(fields: string[]) {
   return {
-    top_hits: {
-      size: 1,
-      sort: [{ timestamp: "desc" }],
-      _source: fields,
+    filter: {
+      bool: {
+        ...partnerLogOrigin,
+        should: fields.map((field) => ({ exists: { field } })),
+        minimum_should_match: 1,
+      },
+    },
+    aggs: {
+      last: { max: { field: "timestamp" } },
+      report: {
+        top_hits: {
+          size: 1,
+          sort: [{ timestamp: "desc" }],
+          _source: fields,
+        },
+      },
     },
   };
 }
@@ -47,30 +60,12 @@ function latestReport(fields: string[]) {
 // Orbs:TWAP:<name>, while Spot clients share this index and use short keys.
 function productQuery() {
   const versionFields = ["sdkVersion", "uiVersion", ...reactFields];
-  const featureReport = {
-    filter: {
-      bool: {
-        should: versionFields.map((field) => ({ exists: { field } })),
-        minimum_should_match: 1,
-      },
-    },
-    aggs: { report: latestReport(versionFields) },
-  };
+  const featureReport = latestReport(versionFields);
   const swapModule = { term: { "module.keyword": "SWAP" } };
   const partnerSwapModule = {
     bool: {
-      filter: [swapModule, { exists: { field: "origin.keyword" } }],
-      must_not: [
-        {
-          regexp: {
-            "origin.keyword": {
-              value:
-                "(https?://)?(localhost|swap[.]orbs[.]network)(:[0-9]+)?(/.*)?",
-              case_insensitive: true,
-            },
-          },
-        },
-      ],
+      ...partnerLogOrigin,
+      filter: [swapModule, ...partnerLogOrigin.filter],
     },
   };
   const actions = {
@@ -151,10 +146,9 @@ function productQuery() {
           field: "partner.keyword",
           exclude: "Orbs:TWAP:.*",
           size: 500,
-          order: { last: "desc" },
+          order: { "versionReport>last": "desc" },
         },
         aggs: {
-          last: { max: { field: "timestamp" } },
           // Short IDs without a legacy deployment need no pre-registered filter.
           spotActions: {
             filter: {
@@ -167,7 +161,7 @@ function productQuery() {
               },
             },
           },
-          report: latestReport(versionFields),
+          versionReport: latestReport(versionFields),
         },
       },
       partners: {
@@ -199,7 +193,7 @@ function productQuery() {
             },
             aggs: {
               last: { max: { field: "timestamp" } },
-              report: latestReport(["twapVersion"]),
+              versionReport: latestReport(["twapVersion"]),
             },
           },
           spot: {
@@ -286,7 +280,7 @@ export async function getTwapProducts(
     if (!keys.has(id) && bucket.spotActions?.doc_count > 0)
       products[id] = "spot";
     if (versions[id]) continue;
-    const event = bucket.report.hits.hits[0]?._source;
+    const event = bucket.versionReport.report.hits.hits[0]?._source;
     if (!event) continue;
     versions[id] = spotVersions(event);
   }
@@ -331,7 +325,8 @@ export async function getTwapProducts(
       products[id] = "spot";
     } else {
       products[id] = "twap";
-      const event = buckets[id].legacy.report?.hits.hits[0]?._source;
+      const event =
+        buckets[id].legacy.versionReport?.report.hits.hits[0]?._source;
       versions[id] = { twap: version(event?.twapVersion) };
     }
   }

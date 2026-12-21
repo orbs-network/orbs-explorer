@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GET as adapterVersions } from "../apps/ops/src/app/(staff)/api/adapter-versions/route";
+import { partnerLogOrigin } from "../apps/ops/src/lib/partner-log-origin";
 import { LEGACY_TWAP_PARTNER_CHAINS } from "../packages/domain/src/twap/legacy-partner-chains";
 import {
   deployments,
@@ -33,9 +35,31 @@ const pancake = deployments.find(
   (entry) => entry.name === "PancakeSwap" && entry.chainId === 56,
 )!;
 
+test("adapter versions filter origins before selecting the latest log", async (t) => {
+  const search = t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, _init: RequestInit) =>
+      Response.json({ _shards: { total: 1, failed: 0 }, hits: { hits: [] } }),
+  );
+  const response = await adapterVersions(
+    new Request(
+      "https://ops.example.org/api/adapter-versions?adapter=0x" +
+        "1".repeat(40),
+    ),
+  );
+  assert.deepEqual(await response.json(), { versions: {}, timestamp: null });
+  const query = JSON.parse(String(search.mock.calls[0].arguments[1].body));
+  assert.deepEqual(query.query.bool.must_not, partnerLogOrigin.must_not);
+  assert.deepEqual(query.query.bool.filter[0], partnerLogOrigin.filter[0]);
+});
+
 test("Kibana keys identify legacy TWAP despite a configured adapter and keep migrated partners in Spot", async (t) => {
-  const report = (source: Record<string, string | number>) => ({
+  const hit = (source: Record<string, string | number>) => ({
     hits: { hits: [{ _source: source }] },
+  });
+  const report = (source: Record<string, string | number>) => ({
+    report: hit(source),
   });
   t.mock.method(
     globalThis,
@@ -68,12 +92,28 @@ test("Kibana keys identify legacy TWAP despite a configured adapter and keep mig
         moduleFilter,
       );
       const originRule = moduleFilter.bool.must_not[0].regexp["origin.keyword"];
+      for (const lookup of [
+        query.aggs.spotVersions.aggs.versionReport,
+        query.aggs.partners.aggs.legacy.aggs.versionReport,
+        marked.aggs.partners.aggs.featureReport,
+        query.aggs.swapEvents.aggs.advanced.aggs.partners.aggs.featureReport,
+      ]) {
+        assert.deepEqual(lookup.filter.bool.filter, [
+          { exists: { field: "origin.keyword" } },
+        ]);
+        assert.deepEqual(
+          lookup.filter.bool.must_not,
+          moduleFilter.bool.must_not,
+        );
+      }
       const excluded = new RegExp(
         `^(?:${originRule.value})$`,
         originRule.case_insensitive ? "i" : "",
       );
       for (const origin of [
         "http://localhost:3007",
+        "https://spot-v2.vercel.app",
+        "https://SPOT-V2.vercel.app/path",
         "https://swap.orbs.network",
         "https://swap.orbs.network/",
       ])
@@ -81,6 +121,7 @@ test("Kibana keys identify legacy TWAP despite a configured adapter and keep mig
       for (const origin of [
         "https://dapp.quickswap.exchange",
         "https://localhost.example.com",
+        "https://spot-v2.vercel.app.example.com",
       ])
         assert.ok(!excluded.test(origin));
       assert.deepEqual(productFilter.bool, {
@@ -98,7 +139,7 @@ test("Kibana keys identify legacy TWAP despite a configured adapter and keep mig
                   {
                     key: "quickswap",
                     featureReport: {
-                      report: report({
+                      report: hit({
                         sdkVersion: "2.2.11",
                         reactSdkVersion: "2.2.10",
                       }),
@@ -115,7 +156,7 @@ test("Kibana keys identify legacy TWAP despite a configured adapter and keep mig
                     key: "quick",
                     swapModule: { doc_count: 1 },
                     featureReport: {
-                      report: report({
+                      report: hit({
                         sdkVersion: "2.2.17",
                         reactSdkVersion: "2.2.15",
                       }),
@@ -130,23 +171,35 @@ test("Kibana keys identify legacy TWAP despite a configured adapter and keep mig
             buckets: [
               {
                 key: "quick",
-                report: report({
+                versionReport: report({
                   sdkVersion: "2.2.16",
                   reactSdkVersion: "2.2.14",
                 }),
               },
-              { key: "quickswap", report: report({ uiVersion: "2.1.16" }) },
+              {
+                key: "quickswap",
+                versionReport: report({ uiVersion: "2.1.16" }),
+              },
               {
                 key: "agent",
-                report: report({ sdkVersion: "2.2.15", uiVersion: "2.2.13" }),
+                versionReport: report({
+                  sdkVersion: "2.2.15",
+                  uiVersion: "2.2.13",
+                }),
               },
               {
                 key: "new-app",
                 spotActions: { doc_count: 1 },
-                report: report({ sdkVersion: "1.0" }),
+                versionReport: report({ sdkVersion: "1.0" }),
               },
-              { key: "external", report: report({ uiVersion: "unknown" }) },
-              { key: "spooky", report: report({ uiVersion: "5.0.107" }) },
+              {
+                key: "external",
+                versionReport: report({ uiVersion: "unknown" }),
+              },
+              {
+                key: "spooky",
+                versionReport: report({ uiVersion: "5.0.107" }),
+              },
             ],
           },
           partners: {
@@ -154,7 +207,7 @@ test("Kibana keys identify legacy TWAP despite a configured adapter and keep mig
               pancakeswap: {
                 legacy: {
                   last: { value: 100 },
-                  report: report({ twapVersion: 4 }),
+                  versionReport: report({ twapVersion: 4 }),
                 },
                 spot: { last: { value: null } },
               },

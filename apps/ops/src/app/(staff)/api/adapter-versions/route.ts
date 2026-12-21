@@ -1,5 +1,6 @@
 import { TWAP_ELASTIC_CLIENT_URL } from "@orbs/domain/consts";
 import { getAddress, isAddress } from "viem";
+import { partnerLogOrigin } from "../../../../lib/partner-log-origin";
 
 const versionFields = {
   "Spot SDK": ["sdkVersion"],
@@ -35,7 +36,9 @@ export async function GET(request: Request) {
         sort: [{ timestamp: { order: "desc", unmapped_type: "date" } }],
         query: {
           bool: {
+            must_not: partnerLogOrigin.must_not,
             filter: [
+              ...partnerLogOrigin.filter,
               {
                 bool: {
                   should: adapters.map((adapter) => ({
