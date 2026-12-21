@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  copyFileSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -21,12 +23,51 @@ function fixture() {
   const bin = join(directory, "bin");
   const log = join(directory, "commands.jsonl");
   mkdirSync(bin);
+  const ops = join(directory, "apps/ops");
+  mkdirSync(ops, { recursive: true });
+  mkdirSync(join(directory, "scripts"));
+  for (const file of [
+    "scripts/deploy-vercel.sh",
+    "scripts/deploy-ops.mjs",
+    "apps/ops/.env.example",
+    "apps/ops/vercel-project.json",
+  ])
+    copyFileSync(join(root, file), join(directory, file));
+  spawnSync("git", ["init", "-q"], { cwd: directory });
+  const fake = [
+    "NEXT_PUBLIC_GOOGLE_CLIENT_ID=test.apps.googleusercontent.com",
+    "PARTNER_PORTAL_URL=http://127.0.0.1:3011",
+    "PARTNER_PORTAL_ADMIN_TOKEN=" + "x".repeat(32),
+    "OPS_LOCAL_AUTH_BYPASS=true",
+  ];
+  for (const suffix of ["", ".preview"])
+    writeFileSync(
+      join(ops, ".env" + suffix + ".local"),
+      [
+        ...fake,
+        "OPS_SESSION_SECRET=" + (suffix ? "preview" : "production").repeat(6),
+      ].join("\n"),
+    );
   const stub = `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
 const command = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.DEPLOY_TEST_LOG, JSON.stringify({command, args, cwd:process.cwd(), token:process.env.VERCEL_TOKEN, authToken:process.env.VERCEL_AUTH_TOKEN})+'\\n');
+if (args.includes('pull')) {
+  fs.mkdirSync('.vercel');
+  fs.writeFileSync('.vercel/project.json',JSON.stringify({projectId:args[args.indexOf('--project')+1],settings:{rootDirectory:'apps/ops'}}));
+  fs.writeFileSync('.vercel/.env.'+args[args.indexOf('--environment')+1]+'.local','REMOTE=ignored');
+}
+if (args.includes('build')) {
+  if (process.env.DEPLOY_TEST_FAIL === 'build') process.exit(8);
+  if (process.env.OPS_SESSION_SECRET || process.env.VERCEL_TOKEN || !process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || fs.existsSync('apps/ops/.env.local')) process.exit(10);
+  fs.mkdirSync('.vercel/output/functions',{recursive:true});
+  fs.writeFileSync('.vercel/output/config.json','{"version":3}');
+}
+if (args.includes('--prebuilt')) {
+  if (process.env.OPS_SESSION_SECRET !== (args.includes('--prod')?'production':'preview').repeat(6) || process.env.PARTNER_PORTAL_URL !== 'https://launch.orbs.network') process.exit(11);
+}
 if (command === 'pnpm' && args.includes(process.env.DEPLOY_TEST_FAIL)) process.exit(9);
 if (command === 'npx' && args.includes('logout')) { console.log('Logged out!'); process.exit(Number(process.env.DEPLOY_TEST_LOGOUT_EXIT || 0)); }
 if (command === 'npx' && args.includes('deploy')) { if (process.env.DEPLOY_TEST_SIGNAL) process.kill(process.ppid, process.env.DEPLOY_TEST_SIGNAL); console.log('https://example.vercel.app'); process.exit(Number(process.env.DEPLOY_TEST_CLI_EXIT || 0)); }
@@ -44,12 +85,22 @@ if (command === 'npx' && args.includes('deploy')) { if (process.env.DEPLOY_TEST_
     OPS_VERCEL_PROJECT_ID: "prj_OpsTest456",
   };
   return {
+    directory,
     run: (args: string[] = [], extra: Record<string, string> = {}) =>
-      spawnSync("bash", [script, ...args], {
-        cwd: directory,
-        env: { ...env, ...extra },
-        encoding: "utf8",
-      }),
+      spawnSync(
+        "bash",
+        [
+          args.includes("ops")
+            ? join(directory, "scripts/deploy-vercel.sh")
+            : script,
+          ...args,
+        ],
+        {
+          cwd: directory,
+          env: { ...env, ...extra },
+          encoding: "utf8",
+        },
+      ),
     commands: () => {
       try {
         return readFileSync(log, "utf8")
@@ -199,9 +250,20 @@ test("ops deployment configures its own project root and cannot target the explo
   const commands = f.commands();
   assert.ok(commands[3].args.includes("/v9/projects/prj_OpsTest456"));
   assert.ok(
-    commands[3].args.includes(join(root, "apps/ops/vercel-project.json")),
+    commands[3].args.includes(
+      join(commands[3].cwd, "apps/ops/vercel-project.json"),
+    ),
   );
-  const deploy = commands[4].args;
+  assert.ok(commands[4].args.includes("pull"));
+  assert.ok(commands[5].args.includes("build"));
+  assert.equal(commands[5].cwd, commands[6].cwd);
+  assert.ok(!existsSync(commands[5].cwd));
+  const deploy = commands[6].args;
+  assert.ok(deploy.includes("--prebuilt"));
+  assert.ok(deploy.includes("OPS_SESSION_SECRET"));
+  assert.ok(deploy.includes("PARTNER_PORTAL_ADMIN_TOKEN"));
+  assert.ok(!deploy.includes("OPS_LOCAL_AUTH_BYPASS"));
+  assert.ok(!JSON.stringify(commands).includes("x".repeat(32)));
   assert.equal(deploy[deploy.indexOf("--project") + 1], "prj_OpsTest456");
   assert.equal(
     f.run(["--app", "ops"], { OPS_VERCEL_PROJECT_ID: "invalid" }).status,
@@ -218,10 +280,37 @@ test("ops defaults to its configured project without an environment override", (
   const f = fixture();
   t.after(f.cleanup);
   const opsProjectId = "prj_WsmkqUUi6kJu5MdRPN69ALiofXpM";
-  const result = f.run(["--app", "ops"], { OPS_VERCEL_PROJECT_ID: "" });
+  const result = f.run(["--app", "ops", "--prod"], {
+    OPS_VERCEL_PROJECT_ID: "",
+  });
   assert.equal(result.status, 0, result.stderr);
   const commands = f.commands();
   assert.ok(commands[3].args.includes(`/v9/projects/${opsProjectId}`));
-  const deploy = commands[4].args;
+  assert.ok(commands[5].args.includes("--prod"));
+  const deploy = commands[6].args;
+  assert.ok(deploy.includes("--prod"));
   assert.equal(deploy[deploy.indexOf("--project") + 1], opsProjectId);
+});
+
+test("Ops stops before upload on failed builds and removes the staging directory", (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  assert.equal(
+    f.run(["--app", "ops"], { DEPLOY_TEST_FAIL: "build" }).status,
+    8,
+  );
+  const commands = f.commands();
+  assert.ok(!commands.some((c) => c.args.includes("deploy")));
+  assert.ok(!existsSync(commands[5].cwd));
+  assert.ok(commands.at(-1)?.args.includes("logout"));
+});
+
+test("Ops preview never falls back to production secrets", (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  rmSync(join(f.directory, "apps/ops/.env.preview.local"));
+  const result = f.run(["--app", "ops"]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /env.preview.local/);
+  assert.ok(!f.commands().some((c) => c.args.includes("api")));
 });

@@ -352,7 +352,13 @@ Secure in production. Protected pages check the session on the server, and
 internal API handlers check it independently. The dashboard does not allow
 access when auth configuration is missing.
 
-Configure these variables in **ops**, separately for Preview and Production:
+Ops deployments read `apps/ops/.env.local` for production and
+`apps/ops/.env.preview.local` for preview. Create each file from
+`apps/ops/.env.example` and use independent secrets. Keep both files out of Git.
+A missing preview file stops the deployment. Production requires a Google client
+ID, session secret, and the same `PARTNER_PORTAL_ADMIN_TOKEN` used by the Portal.
+A loopback Portal URL is replaced with `https://launch.orbs.network` on deploy.
+Changing the session secret signs users out.
 
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`: Google OAuth web client. Add the actual ops
   deployment domain and `http://localhost:3004` to its authorized JavaScript
@@ -367,7 +373,7 @@ Configure these variables in **ops**, separately for Preview and Production:
   explorer. Without it, token metadata uses public chain RPC endpoints.
 - `RPC_MAN_KEY`: optional server-only key for RPCMan. The token metadata API
   appends it as the proxy's `key` query parameter. Keep it in the app's
-  `.env.local` and configure it separately in its Vercel environment.
+  deployment env file.
 
 No new private error feed is added by this migration. Existing order-sink APIs
 remain as they were; future private error/log queries must be server-side in ops
@@ -390,16 +396,18 @@ Use **two Vercel projects connected to this same Git repository**:
    source files outside of the Root Directory in the Build Step**. Both apps
    reference shared workspace packages. Use Node.js 22 and the app's checked-in
    `vercel.json` build/install settings.
-4. Configure each project's environment variables independently. Move operational
-   credentials from the explorer project to ops. Authorize the ops origin in
-   Google before signing in.
+4. Configure Explorer variables in its Vercel project. Prepare the local Ops env
+   file for the selected target and authorize the Ops origin in Google.
 5. The deployment script already selects the configured Ops project. Set
    `OPS_VERCEL_PROJECT_ID` in your shell/CI only to override it with another Ops project.
 
-The deployment script applies the selected app's `vercel-project.json` settings
-before uploading the repository root, ensuring both the app and its workspace
-packages reach Vercel. Explorer explicitly selects its existing project, ignoring
-stale local `.vercel` links. Ops defaults to its separate configured project.
+Explorer builds remotely. Ops builds locally in an isolated copy of the workspace
+using the selected project's settings and the locked dependencies. Only nonempty
+keys declared in `apps/ops/.env.example` are forwarded from the target file.
+`NEXT_PUBLIC_*` values are visible in the browser. Server settings are passed by
+name with `vercel deploy --prebuilt --env KEY` and are available to the deployed
+functions. Vercel still receives those values. This script does not edit or
+delete project-level environment variables. Redeploy after changing the file.
 
 ```bash
 npx vercel@58.9.0 login

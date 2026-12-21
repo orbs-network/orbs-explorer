@@ -14,7 +14,7 @@ usage() {
 Usage: ./scripts/deploy-vercel.sh [--app explorer|ops] [--prod | --preview] [--dry-run]
 
 Runs lint, typecheck and tests, configures the selected Vercel project root,
-then deploys that application independently.
+then builds Ops locally and deploys prebuilt output, or builds Explorer remotely.
 Logs out the saved Vercel CLI session on exit, including failed runs.
 The default target is preview. --prod deploys to production.
 --dry-run prints the steps without running checks or contacting Vercel.
@@ -67,7 +67,12 @@ if [[ "$DRY_RUN" == true ]]; then
   printf '%s\n' 'pnpm run lint' 'pnpm run typecheck' 'pnpm test'
   printf '%q ' "${CONFIGURE[@]}"
   printf '\n'
-  printf '%q ' "${DEPLOY[@]}"
+  if [[ "$APP" == ops ]]; then
+    printf 'Ops isolated workspace: vercel pull --project %s --environment %s\n' "$PROJECT_ID" "$TARGET"
+    printf 'vercel build --target %s\nvercel deploy --prebuilt --project %s --target %s --env <runtime keys>\n' "$TARGET" "$PROJECT_ID" "$TARGET"
+  else
+    printf '%q ' "${DEPLOY[@]}"
+  fi
   printf '\n'
   printf '%q ' "${LOGOUT[@]}"
   printf '\n'
@@ -97,11 +102,10 @@ pnpm run lint
 pnpm run typecheck
 pnpm test
 
-# Upload the repository root so shared workspace packages are available.
-# Each remote project selects its own application directory for the build.
-"${CONFIGURE[@]}"
-
-# Vercel builds remotely using the target project's settings and environment.
-# VERCEL_TOKEN is inherited through the environment, never printed or passed
-# as a command-line argument. --project overrides any old .vercel link.
-"${DEPLOY[@]}"
+if [[ "$APP" == ops ]]; then
+  node scripts/deploy-ops.mjs "$TARGET" "$PROJECT_ID" "$VERCEL_CLI_VERSION"
+else
+  # Explorer continues to build remotely from the workspace root.
+  "${CONFIGURE[@]}"
+  "${DEPLOY[@]}"
+fi

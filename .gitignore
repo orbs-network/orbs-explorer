@@ -50,6 +50,7 @@ next-env.d.ts
 !/scripts/pr-screenshots.sh
 !/scripts/screenshot-upload.sh
 !/scripts/deploy-vercel.sh
+!/scripts/deploy-ops.mjs
 
 # pr screenshots (generated locally, attached to PRs manually)
 /.screenshots/
