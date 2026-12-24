@@ -1,12 +1,12 @@
 import Image from "next/image";
 import { SUBPARTNER_WINDOW_MS } from "../onboarding/subpartner-registration";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Braces, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@orbs/ui/controls/button";
 import { cn } from "@orbs/domain/utils/utils";
 import { chainById, chainLogo } from "@/features/portal-admin/config/chains";
-import type { AdminWorkspaceDetail } from "./admin-workspace";
+import { registrationJson, type AdminWorkspaceDetail } from "./admin-workspace";
 
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -105,6 +105,26 @@ function Section({
   );
 }
 
+function RegistrationTiming({ timestamp }: { timestamp: number }) {
+  const expires = timestamp + SUBPARTNER_WINDOW_MS;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const remaining = expires - Date.now();
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), remaining + 1);
+    return () => window.clearTimeout(timer);
+  }, [expires]);
+  const expired = now >= expires;
+  return (
+    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <span>Signed {date.format(timestamp)}</span>
+      <span className={expired ? "text-warning" : undefined}>
+        {expired ? "Expired" : "Expires"} {date.format(expires)}
+      </span>
+    </p>
+  );
+}
+
 export function WorkspaceOverview({
   workspace: w,
 }: {
@@ -118,8 +138,9 @@ export function WorkspaceOverview({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Section
-        title="Workspace details"
+        title="Setup details"
         rows={[
+          ["Setup ID", copyValue("setup ID", w.id)],
           ["Dex ID", copyValue("Dex ID", w.affiliateId ?? w.partnerId)],
           [
             "Requested Partner ID",
@@ -165,7 +186,9 @@ export function WorkspaceOverview({
           ["Revenue wallet", copyValue("revenue wallet", w.revenueWallet)],
           [
             "Platform fee",
-            w.fee == null ? "Not specified" : `${w.fee / 1000}%`,
+            w.fee == null
+              ? "Not specified"
+              : `${(w.fee / 1000).toFixed(3)}% · ${w.fee / 10} bps`,
           ],
           [
             "Funding",
@@ -211,25 +234,29 @@ export function WorkspaceOverview({
               Signed registration JSON
             </h3>
             {w.registration && (
-              <CopyButton
-                label="registration JSON"
-                value={JSON.stringify(w.registration)}
-                text="Copy JSON"
-              />
+              <div className="flex flex-wrap gap-2">
+                <CopyButton
+                  label="signature"
+                  value={w.registration.signature}
+                  text="Copy signature"
+                />
+                <CopyButton
+                  label="registration JSON"
+                  value={registrationJson(w.registration)}
+                  text="Copy JSON"
+                />
+              </div>
             )}
           </header>
           {w.registration && (
-            <p className="mt-2 text-sm">
-              Signature expires{" "}
-              {date.format(
-                new Date(w.registration.timestamp + SUBPARTNER_WINDOW_MS),
-              )}
-              . Use the latest signature shown here.
-            </p>
+            <RegistrationTiming
+              key={w.registration.timestamp}
+              timestamp={w.registration.timestamp}
+            />
           )}
           {w.registration ? (
             <pre className="mt-3 max-w-full select-text rounded-xl border border-(--border) bg-(--control-background) p-4 font-mono text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
-              <code>{JSON.stringify(w.registration, null, 2)}</code>
+              <code>{registrationJson(w.registration, 2)}</code>
             </pre>
           ) : (
             <p className="mt-3 text-sm text-(--muted-foreground)">

@@ -1,3 +1,5 @@
+import { setupFees } from "../apps/ops/src/features/portal-admin/features/admin/setup-fees";
+import { registrationJson } from "../apps/ops/src/features/portal-admin/features/admin/admin-workspace";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NextRequest } from "next/server";
@@ -261,4 +263,82 @@ test("Ops proxy derives identity from a signed session and forwards only the loo
   const before = mock.mock.callCount();
   assert.equal((await call("setups", "GET")).status, 503);
   assert.equal(mock.mock.callCount(), before);
+});
+
+test("registration copy preserves the signed values and excludes other workspace data", () => {
+  const registration = {
+    signature: "0x" + "ab".repeat(65),
+    timestamp: 1798035985759,
+    feeTenthsBps: 40,
+    code: "SP-example",
+    partnerId: "global",
+    user: address,
+    extra: "excluded",
+  };
+  const json = registrationJson(registration);
+  assert.equal(
+    json,
+    `{"user":"${address}","partnerId":"global","code":"SP-example","feeTenthsBps":40,"timestamp":1798035985759,"signature":"${registration.signature}"}`,
+  );
+  assert.deepEqual(
+    JSON.parse(registrationJson(registration, 2)),
+    JSON.parse(json),
+  );
+});
+
+test("directory fees distinguish zero, unavailable and reported execution fees", async (t) => {
+  const hash = "0x" + "a".repeat(64);
+  let price: string | undefined = "$0.29";
+  let perps: number | null = 0;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/portal-admin/admin-requests") {
+        assert.deepEqual(JSON.parse(String(init?.body)), {
+          action: "totals",
+          id: "perps-example",
+        });
+        return Response.json({ fees: perps });
+      }
+      const url = new URL(String(input));
+      if (url.pathname === "/status")
+        return Response.json({
+          chains: [
+            { chainId: 42161, exchanges: [{ name: "Launch", address }] },
+          ],
+        });
+      const chunk = {
+        index: 0,
+        settled: true,
+        status: "success",
+        txHash: hash,
+        displayOnlyFee: price,
+      };
+      return Response.json({
+        orders: [
+          {
+            hash,
+            exchangeAdapter: address,
+            order: {
+              witness: { chainId: 42161, exchange: { adapter: address } },
+            },
+            timestamp: new Date(1000).toISOString(),
+            metadata: {
+              status: "completed",
+              platformId: setup.dexId,
+              chunks: [chunk, chunk],
+            },
+          },
+        ],
+      });
+    },
+  );
+  assert.equal(await setupFees(setup, signal), 0.29);
+  price = undefined;
+  assert.equal(await setupFees(setup, signal), null);
+  const row = { ...setup, product: "perps" as const, id: "perps-example" };
+  assert.equal(await setupFees(row, signal), 0);
+  perps = null;
+  assert.equal(await setupFees(row, signal), null);
 });

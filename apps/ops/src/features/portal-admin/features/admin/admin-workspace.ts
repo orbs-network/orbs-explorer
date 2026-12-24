@@ -61,3 +61,17 @@ export interface AdminWorkspaceDetail extends AdminWorkspace {
   depositAmountUsdc: string | null;
   policyVersion: string | null;
 }
+
+// Only export the six fields from the staff API's verified registration.
+export function registrationJson(
+  registration: NonNullable<AdminWorkspaceDetail["registration"]>,
+  indent?: number,
+) {
+  const { user, partnerId, code, feeTenthsBps, timestamp, signature } =
+    registration;
+  return JSON.stringify(
+    { user, partnerId, code, feeTenthsBps, timestamp, signature },
+    null,
+    indent,
+  );
+}

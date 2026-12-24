@@ -118,6 +118,10 @@ export async function fetchSpotAnalytics(
     while (nextAdapter < addresses.length) {
       const index = nextAdapter++;
       const adapter = addresses[index];
+      // Only restrict the whole request when every scoped chain shares Launch.
+      const shared = scopedPairs
+        .filter((key) => key.endsWith(":" + adapter))
+        .every((key) => adapters.get(key) === "launch");
       const result: SpotOrder[] = [];
       let previous = Infinity;
       let ordered = true;
@@ -125,6 +129,7 @@ export async function fetchSpotAnalytics(
         const url = new URL(`${SPOT_ORDER_SINK}/orders`);
         url.search = new URLSearchParams({
           exchange: adapter,
+          ...(shared ? { platform: partnerId } : {}),
           ...(chain === undefined ? {} : { chainId: String(chain) }),
           view: "list",
           limit: String(PAGE_SIZE),
@@ -171,13 +176,16 @@ export async function fetchSpotAnalytics(
           const time = Date.parse(order.timestamp);
           if (time > previous) ordered = false;
           previous = time;
+          const exchange = adapters.get(`${order.chainId}:${adapter}`);
+          if (!exchange || (chain !== undefined && chain !== order.chainId))
+            continue;
+          // The adapter alone cannot identify a setup on Launch.
           if (
-            time >= start &&
-            time <= end &&
-            (chain === undefined || chain === order.chainId) &&
-            adapters.has(`${order.chainId}:${adapter}`)
+            exchange === "launch" &&
+            (!record(raw.metadata) || raw.metadata.platformId !== partnerId)
           )
-            result.push(order);
+            continue;
+          if (time >= start && time <= end) result.push(order);
         }
         if (value.orders.length < PAGE_SIZE || (ordered && previous < start))
           break;

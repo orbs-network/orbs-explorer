@@ -40,6 +40,7 @@ import { cn, shortenAddress } from "@orbs/domain/utils/utils";
 import { PaymentLookup } from "../../payment-lookup";
 import { ContentSkeleton } from "../../components/ContentSkeleton";
 import { QueryRefreshButton } from "../../components/QueryRefreshButton";
+import { AdminWorkspaceTotals } from "./AdminWorkspaceTotals";
 import { AdminTableCell, AdminTableRow } from "./AdminTable";
 import { adminWorkspacePath } from "./admin-workspace";
 import { listSetups, WorkspaceError } from "./workspace-request";
@@ -68,7 +69,13 @@ const tones = {
   cancelled: "text-muted-foreground",
 };
 
-function SetupRow({ row }: { row: Setup & { networks: string } }) {
+function SetupRow({
+  row,
+  email,
+}: {
+  email: string;
+  row: Setup & { networks: string };
+}) {
   const copy = useCopy();
   return (
     <AdminTableRow>
@@ -76,7 +83,7 @@ function SetupRow({ row }: { row: Setup & { networks: string } }) {
         <Link
           href={adminWorkspacePath(row.id)}
           prefetch={false}
-          className="font-semibold hover:text-link hover:underline"
+          className="font-semibold after:absolute after:inset-0 after:rounded-md group-hover:text-link hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           {row.appName || row.id}
         </Link>
@@ -97,16 +104,16 @@ function SetupRow({ row }: { row: Setup & { networks: string } }) {
           size="content"
           title={row.feeWallet}
           aria-label={"Copy fee wallet " + row.feeWallet}
-          className="font-mono text-link"
+          className="relative z-10 font-mono text-link"
           onClick={() => void copy(row.feeWallet)}
         >
           {shortenAddress(row.feeWallet)}
         </Button>
       </AdminTableCell>
-      <AdminTableCell label="Fee">{feeLabel(row)}</AdminTableCell>
+      <AdminTableCell label="Fee rate">{feeLabel(row)}</AdminTableCell>
       <AdminTableCell
         label="Networks"
-        className="whitespace-normal text-xs leading-5 lg:w-[15%]"
+        className="whitespace-normal text-xs leading-5 lg:w-28"
       >
         {row.chainIds.length > 2 ? (
           <Dialog>
@@ -114,7 +121,7 @@ function SetupRow({ row }: { row: Setup & { networks: string } }) {
               <Button
                 variant="ghost"
                 size="content"
-                className="min-h-8 gap-1 text-link hover:text-link hover:underline"
+                className="relative z-10 min-h-8 gap-1 text-link hover:text-link hover:underline"
                 aria-label={`View ${row.chainIds.length} networks for ${row.appName}`}
               >
                 {row.chainIds.length} networks{" "}
@@ -174,13 +181,14 @@ function SetupRow({ row }: { row: Setup & { networks: string } }) {
           {dates.format(new Date(row.createdAt))}
         </time>
       </AdminTableCell>
+      <AdminWorkspaceTotals row={row} email={email} />
       <AdminTableCell className="col-span-2">
         <Dialog>
           <DialogTrigger asChild>
             <Button
               variant="outline"
               size="sm"
-              className="w-full text-xs"
+              className="relative z-10 w-full text-xs"
               aria-label={"Check payments for " + row.appName}
             >
               Check payments
@@ -378,7 +386,7 @@ export function AdminWorkspaces({ email }: { email: string }) {
           {rows.length ? (
             <Table
               aria-label="Partner setups"
-              className="block lg:table max-lg:[&_td]:!py-0 max-lg:[&_tr]:gap-y-4 [&_td]:lg:px-2 [&_td]:lg:py-3 [&_td]:xl:px-3"
+              className="block lg:table [&_td]:text-xs [&_td_button]:text-xs max-lg:[&_td]:!py-0 max-lg:[&_tr]:gap-y-4 [&_td]:lg:px-2 [&_td]:lg:py-3 [&_td]:xl:px-3"
             >
               <TableHeader className="hidden lg:table-header-group">
                 <TableRow>
@@ -409,6 +417,15 @@ export function AdminWorkspaces({ email }: { email: string }) {
                       </TableHead>
                     );
                   })}
+                  <TableHead
+                    scope="col"
+                    title="All-time reported execution fees in USD"
+                  >
+                    Spot fees
+                  </TableHead>
+                  <TableHead scope="col" title="All-time platform fees in USDC">
+                    Perps fees
+                  </TableHead>
                   <TableHead scope="col">
                     <span className="sr-only">Payments</span>
                   </TableHead>
@@ -416,7 +433,7 @@ export function AdminWorkspaces({ email }: { email: string }) {
               </TableHeader>
               <TableBody className="block lg:table-row-group">
                 {rows.map((row) => (
-                  <SetupRow key={row.id} row={row} />
+                  <SetupRow key={row.id} row={row} email={email} />
                 ))}
               </TableBody>
             </Table>

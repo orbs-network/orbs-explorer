@@ -1,6 +1,6 @@
 import { portalFetch } from "../../lib/telemetry/portal-fetch";
 import { formatUnits } from "viem";
-import { withTimeout } from "@/features/portal-admin/lib/abort-signal";
+import { withTimeout } from "../../lib/abort-signal";
 import { isRecord } from "../onboarding/terms-policy";
 import type { SpotOrderRef } from "./api";
 import { SPOT_ORDER_SINK } from "./catalog";

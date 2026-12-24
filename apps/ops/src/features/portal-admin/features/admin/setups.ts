@@ -41,7 +41,7 @@ export const setupColumns = {
   dexId: "Dex ID",
   product: "Product",
   feeWallet: "Fee wallet",
-  feeTenthsBps: "Fee",
+  feeTenthsBps: "Fee rate",
   networks: "Networks",
   status: "Approval",
   createdAt: "Created",

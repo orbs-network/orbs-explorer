@@ -6,6 +6,7 @@ import {
 } from "./partner-integrations";
 import type { ListOrder } from "@orbs/domain/twap/types";
 import {
+  OVERVIEW_STATUSES,
   getOrderValueUsd,
   groupOverviewOrders,
   type OverviewOrderStatus,
@@ -421,6 +422,16 @@ function buildTradingAppRow(
     lastSpotSwap,
     spotSwapCount,
   };
+}
+
+export const additionalSpotStatuses = (
+  Object.keys(OVERVIEW_STATUSES) as OverviewOrderStatus[]
+).filter((status) => !["completed", "active", "failed"].includes(status));
+
+export function visibleAdditionalSpotStatuses(rows: TradingAppRow[]) {
+  return additionalSpotStatuses.filter((status) =>
+    rows.some((row) => (tradingAppOutcome(row, status) ?? 0) > 0),
+  );
 }
 
 export function tradingAppOutcome(

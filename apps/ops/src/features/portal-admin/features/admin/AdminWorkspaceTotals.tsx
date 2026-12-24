@@ -1,69 +1,63 @@
-import { portalFetch } from "../../lib/telemetry/portal-fetch";
 import { useQuery } from "@tanstack/react-query";
 import { AdminTableCell } from "./AdminTable";
 import { Skeleton } from "@/features/portal-admin/components/ui/skeleton";
-import type { AdminWorkspace } from "./admin-workspace";
+import { setupFees } from "./setup-fees";
+import { products, type Setup } from "./setups";
 
-const usdFees = new Intl.NumberFormat(undefined, {
+const usd = new Intl.NumberFormat(undefined, {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
-const usdVolume = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
 const usdc = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
 export function AdminWorkspaceTotals({
-  workspace,
+  row,
   email,
 }: {
-  workspace: AdminWorkspace;
+  row: Setup;
   email: string;
 }) {
-  const totals = useQuery({
-    queryKey: ["admin-workspaces", email, "totals", workspace.id],
-    staleTime: 60_000,
-    gcTime: 0,
+  const fees = useQuery({
+    queryKey: ["portal-setups", email, "fees", row.id, row.feeWallet],
+    staleTime: 5 * 60_000,
     retry: false,
-    queryFn: async ({
-      signal,
-    }): Promise<{ fees: number | null; volume: number | null }> => {
-      const response = await portalFetch("/api/admin-requests", {
-        method: "POST",
-        signal,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "totals", id: workspace.id }),
-      });
-      if (!response.ok) throw new Error("Workspace totals are unavailable.");
-      return response.json();
-    },
+    queryFn: ({ signal }) => setupFees(row, signal),
   });
   return (
     <>
-      {(["fees", "volume"] as const).map((key) => {
-        const label = key === "fees" ? "Platform fees" : "Total volume";
-        const value = totals.data?.[key];
+      {products.map((product) => {
+        const label = product === "spot" ? "Spot fees" : "Perps fees";
+        const applicable = product === row.product;
+        const reason = !applicable
+          ? "Not applicable to this setup"
+          : fees.isError || fees.data == null
+            ? "Fee data unavailable"
+            : undefined;
+        const value = reason ? 0 : (fees.data ?? 0);
+        const belowCent = value > 0 && value < 0.01;
+        const amount = belowCent ? 0.01 : value;
         return (
-          <AdminTableCell label={label} key={key} className="tabular-nums">
-            {totals.isPending ? (
+          <AdminTableCell label={label} key={product} className="tabular-nums">
+            {applicable && fees.isPending ? (
               <Skeleton
                 className="inline-block h-3 w-14"
-                aria-label={`Loading ${label.toLowerCase()}`}
+                aria-label={`Loading ${label}`}
               />
-            ) : value == null ? (
-              "Unavailable"
-            ) : value === 0 ? (
-              "0"
-            ) : key === "volume" ? (
-              usdVolume.format(value)
-            ) : workspace.product === "perps" ? (
-              usdc.format(value) + " USDC"
             ) : (
-              usdFees.format(value)
+              <span
+                title={
+                  reason ?? (product === "perps" ? value + " USDC" : undefined)
+                }
+                className={reason ? "text-muted-foreground" : undefined}
+              >
+                {belowCent && "<"}
+                {product === "spot"
+                  ? usd.format(amount)
+                  : usdc.format(amount) + " USDC"}
+                {reason && <span className="sr-only"> ({reason})</span>}
+              </span>
             )}
           </AdminTableCell>
         );

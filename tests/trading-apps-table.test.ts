@@ -10,6 +10,8 @@ import {
 import { buildSpotOverview } from "../apps/ops/src/lib/overview-data";
 import {
   buildTradingAppRows,
+  visibleAdditionalSpotStatuses,
+  tradingAppOutcome,
   sortTradingAppRows,
   tradingAppOrdersHref,
   tradingAppPartnerHref,
@@ -854,4 +856,33 @@ test("network sorting remains deterministic when names and metrics match", () =>
     rows.map((row) => row.rowId),
     original,
   );
+});
+
+test("Spot comparison shows every populated outcome across the filtered rows", () => {
+  const rows = buildTradingAppRows([
+    card("a", "A", [order("1"), order("2", "active"), order("3", "failed")]),
+    card(
+      "b",
+      "B",
+      statuses.map((status) => order(status, status)),
+    ),
+  ]);
+  assert.deepEqual(visibleAdditionalSpotStatuses(rows.slice(0, 1)), []);
+  const extra = visibleAdditionalSpotStatuses(rows);
+  assert.deepEqual(extra, ["partial", "cancelled", "expired", "unknown"]);
+  const visible: OverviewOrderStatus[] = [
+    "completed",
+    "active",
+    "failed",
+    ...extra,
+  ];
+  for (const row of rows) {
+    assert.equal(
+      visible.reduce(
+        (sum, status) => sum + (tradingAppOutcome(row, status) ?? 0),
+        0,
+      ),
+      row.totalOrders,
+    );
+  }
 });

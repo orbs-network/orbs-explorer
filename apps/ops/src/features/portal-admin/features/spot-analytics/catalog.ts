@@ -65,7 +65,8 @@ export async function partnerAdapters(
     }
   }
   const result = [...entries].filter(
-    (entry): entry is [string, string] => entry[1] === cacheKey,
+    (entry): entry is [string, string] =>
+      entry[1] === "launch" || entry[1] === cacheKey,
   );
   if (signal.aborted) throw signal.reason;
   return new Map(result);

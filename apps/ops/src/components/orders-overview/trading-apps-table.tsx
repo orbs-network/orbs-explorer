@@ -34,13 +34,18 @@ import {
   PRODUCT_KEYS,
   type ScopedPartnerIntegration,
 } from "@/lib/partner-integrations";
-import type { PartnerCard } from "@orbs/domain/twap/utils/orders-overview";
+import {
+  OVERVIEW_STATUSES,
+  type PartnerCard,
+} from "@orbs/domain/twap/utils/orders-overview";
 import { InlineSkeleton, TableSkeleton } from "@/components/loading-skeletons";
 import { ContinuousTable } from "@/components/operations/continuous-table";
 import { useLegacyTwap } from "@/hooks/use-legacy-twap";
 import { useOrderNavigationScope } from "@/hooks/use-order-navigation-scope";
 import type { OrderNavigationScope } from "@/lib/order-investigation";
 import {
+  additionalSpotStatuses,
+  visibleAdditionalSpotStatuses,
   partnerActivitySummary,
   buildTradingAppRows,
   buildPartnerActivityRows,
@@ -114,7 +119,7 @@ export function TradingAppsTable({
     : orderView
       ? ["partnerName", "totalOrders", "completed", "active", "lastPlaced"]
       : ["partnerName", "lastActivity"];
-  if (spotView) allowed.push("totalUsd", "failed");
+  if (spotView) allowed.push("totalUsd", "failed", ...additionalSpotStatuses);
   const requestedSort = search.get("app_sort") as TradingAppSortKey;
   const key = allowed.includes(requestedSort)
     ? requestedSort
@@ -240,6 +245,8 @@ export function TradingAppsTable({
       ),
     [orderRows, combinedRows, hubRows, coverage, product, key, direction],
   );
+  const extraStatuses = spotView ? visibleAdditionalSpotStatuses(sorted) : [];
+  const metricColumns = spotView ? 5 + extraStatuses.length : 3;
   const params = new URLSearchParams(scope.query ?? search.toString());
   if (scope.period) params.set("period", scope.period);
   params.delete("chain_id");
@@ -247,6 +254,7 @@ export function TradingAppsTable({
   const query = params.toString();
   const header = (sort: TradingAppSortKey, label: string) => (
     <TableHead
+      key={sort}
       scope="col"
       className="text-left"
       aria-sort={
@@ -684,7 +692,7 @@ export function TradingAppsTable({
             itemKey={(row) => row.rowId}
             rowHref={(row) => tradingAppActivityHref(row, query)}
             defaultPageSize={50}
-            minWidth={spotView ? 1170 : 890}
+            minWidth={spotView ? 1170 + 120 * extraStatuses.length : 890}
             header={
               <TableRow>
                 {header("partnerName", "Trading app")}
@@ -694,6 +702,9 @@ export function TradingAppsTable({
                 {header("completed", "Completed")}
                 {header("active", "Active")}
                 {spotView && header("failed", "Failed")}
+                {extraStatuses.map((status) =>
+                  header(status, OVERVIEW_STATUSES[status].label),
+                )}
                 {header("lastPlaced", "Last order")}
               </TableRow>
             }
@@ -715,7 +726,7 @@ export function TradingAppsTable({
                     />
                   </TableCell>
                   {row.activityIssue === "loading" ? (
-                    Array.from({ length: spotView ? 5 : 3 }, (_, i) => (
+                    Array.from({ length: metricColumns }, (_, i) => (
                       <TableCell key={i}>
                         <InlineSkeleton
                           label="Loading TWAP orders"
@@ -728,7 +739,7 @@ export function TradingAppsTable({
                       !row.legacy &&
                       !row.activityIssue) ? (
                     <TableCell
-                      colSpan={spotView ? 5 : 3}
+                      colSpan={metricColumns}
                       className="text-muted-foreground"
                     >
                       {row.activityIssue === "unsupported"
@@ -796,6 +807,15 @@ export function TradingAppsTable({
                           />
                         </TableCell>
                       )}
+                      {extraStatuses.map((status) => (
+                        <TableCell key={status} className="text-left">
+                          <TradingAppCount
+                            row={row}
+                            query={query}
+                            status={status}
+                          />
+                        </TableCell>
+                      ))}
                     </>
                   )}
                   <TableCell className="text-left text-xs">
@@ -831,7 +851,7 @@ export function TradingAppsTable({
             matching.some((row) => row.activityIssue === "loading")) ? (
           <TableSkeleton
             label="Loading trading app activity"
-            columns={coverage ? 7 : orderView ? 6 : 5}
+            columns={coverage ? 7 : orderView ? metricColumns + 3 : 5}
           />
         ) : (
           <div className="py-8 text-center">
